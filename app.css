@@ -315,3 +315,54 @@ details[open] > summary { margin-bottom: 4px; }
 .export-status { overflow-wrap: anywhere; }
 .export-status:empty { display: none; }
 .export-status.info { background: var(--card); color: var(--ink); border-color: var(--line); }
+
+/* ---------- build tag ---------- */
+#topbar .build {
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.22);
+  color: #fff;
+}
+
+/* ---------- export sheet on screen ---------- */
+.sheet-scope { display: flex; gap: 8px; margin-bottom: 10px; }
+.sheet-scope button { flex: 1 1 0; font-size: .85rem; }
+.sheet-table-wrap {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 46vh;
+  -webkit-overflow-scrolling: touch;
+}
+table.sheet-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: .86rem; }
+table.sheet-table th, table.sheet-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+}
+table.sheet-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--accent-soft);
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 700;
+}
+table.sheet-table td.num { font-variant-numeric: tabular-nums; }
+table.sheet-table .c-class { width: 82px; overflow: hidden; text-overflow: ellipsis; }
+table.sheet-table .c-idx { width: 30px; }
+table.sheet-table .c-mark { width: 54px; }
+table.sheet-table .c-abs { width: 62px; }
+table.sheet-table td.c-name { white-space: normal; overflow-wrap: anywhere; }
+table.sheet-table tbody tr:last-child td { border-bottom: 0; }
+.sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.sheet-actions button { min-height: 56px; font-size: 1.02rem; }
+.copy-fallback { display: none; margin-top: 10px; min-height: 120px; font-size: .8rem; }
+.copy-fallback.show { display: block; }

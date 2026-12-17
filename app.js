@@ -74,6 +74,14 @@ const STR = {
   savedNote: 'Class lists and marks are stored on this device.',
   micPrivacy: 'Lists and marks stay on this phone. Your browser sends audio to its speech service to turn it into text. Test with made-up names and marks.',
   exportEmpty: 'Add students before exporting.',
+  copyBtn: 'Copy',
+  shareBtn: 'Share',
+  rowsCount: 'rows',
+  copyBlocked: 'Your browser blocked the automatic copy. The text is below: long-press it, Select all, Copy.',
+  shareNoApi: 'This browser has no share menu.',
+  downloadInstead: 'Download a file instead',
+  downloadHint: 'Only if you want the file itself. Many phones block downloads; Copy and Share always work.',
+  build: 'v3',
   rowDelete: 'Delete row',
   spokenWas: 'Heard',
   absentShort: 'A',
@@ -726,7 +734,8 @@ function micSvg() {
 
 function renderTopbar() {
   const bar = document.getElementById('topbar');
-  bar.innerHTML = '<span class="brand">' + esc(t('appName')) + '</span>';
+  bar.innerHTML = '<span class="brand">' + esc(t('appName')) + '</span>' +
+    '<span class="build" title="Build">' + esc(t('build')) + '</span>';
 }
 
 function render() {
@@ -982,36 +991,160 @@ function namesHtml() {
     '</div>';
 }
 
-function exportCard(scope, label) {
-  const entries = [['xlsx', 'Excel'], ['csv', 'CSV']];
-  const any = entries.some(function (e) { return exportFiles[scope + '-' + e[0]]; });
-  const controls = entries.map(function (e) {
-    const key = scope + '-' + e[0];
-    const item = exportFiles[key];
-    if (!item) return '';
-    const primary = e[0] === 'xlsx' ? ' btn-primary' : '';
-    return (item.url ? '<a class="btn' + primary + '" data-download="' + key + '" href="' + esc(item.url) + '" download="' + esc(item.name) + '">Download ' + e[1] + '</a>' : '') +
-      (item.file ? '<button data-share-export="' + key + '">Share ' + e[1] + '</button>' : '');
-  }).join('');
-  const canExport = scope === 'one' ? activeClass().students.length : state.classes.some(function (c) { return c.students.length; });
-  return '<div class="card"><h3>' + esc(label) + '</h3>' +
-    (controls ? '<div class="export-actions">' + controls + '</div>' :
-      '<p class="muted small">' + esc(any ? 'This browser cannot download or share files. Open this app in Chrome and try again.' :
-        (canExport ? 'Could not prepare the files.' : t('exportEmpty'))) + '</p>') + '</div>';
+/* ---------------- export: sheet on screen, copy, share ---------------- */
+let exportScope = 'one';
+
+function exportClasses(scope) {
+  if (scope === 'all') return state.classes.filter(function (c) { return c.students.length; });
+  const cls = activeClass();
+  return cls && cls.students.length ? [cls] : [];
+}
+
+/* The sheet as rows of text: this is both what is shown and what is copied. */
+function sheetRows(scope) {
+  const rows = [[t('classLabel'), t('dateLabel'), '#', t('nameCol'), t('markCol'), t('absentCol')]];
+  exportClasses(scope).forEach(function (cls) {
+    cls.students.forEach(function (s, i) {
+      const absent = s.mark === ABSENT;
+      rows.push([
+        cls.name, cls.sessionDate, String(i + 1), s.name,
+        absent || s.mark == null ? '' : String(s.mark),
+        absent ? t('absentCol') : ''
+      ]);
+    });
+  });
+  return rows;
+}
+
+function tsvText(rows) {
+  return rows.map(function (r) { return r.join('\t'); }).join('\r\n') + '\r\n';
+}
+
+function sheetHtml(scope) {
+  const classes = exportClasses(scope);
+  if (!classes.length) return '<p class="muted">' + esc(t('exportEmpty')) + '</p>';
+  const showClass = scope === 'all';
+  const head = (showClass ? '<th class="c-class">' + esc(t('classLabel')) + '</th>' : '') +
+    '<th class="c-idx">#</th><th class="c-name">' + esc(t('nameCol')) + '</th>' +
+    '<th class="c-mark">' + esc(t('markCol')) + '</th><th class="c-abs">' + esc(t('absentCol')) + '</th>';
+  let body = '';
+  let total = 0;
+  classes.forEach(function (cls) {
+    cls.students.forEach(function (s, i) {
+      const absent = s.mark === ABSENT;
+      total++;
+      body += '<tr>' + (showClass ? '<td class="c-class">' + esc(cls.name) + '</td>' : '') +
+        '<td class="c-idx num">' + (i + 1) + '</td>' +
+        '<td class="c-name">' + esc(s.name) + '</td>' +
+        '<td class="c-mark num">' + (absent || s.mark == null ? '' : esc(String(s.mark))) + '</td>' +
+        '<td class="c-abs">' + (absent ? esc(t('absentCol')) : '') + '</td></tr>';
+    });
+  });
+  const sub = scope === 'one'
+    ? '<p class="muted small" style="margin:0 0 8px">' + esc(classes[0].name) + ' · <bdi dir="ltr">' + esc(classes[0].sessionDate) + '</bdi></p>'
+    : '';
+  return sub + '<div class="sheet-table-wrap"><table class="sheet-table">' +
+    '<thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+    '<p class="muted small" style="margin:8px 0 0">' + total + ' ' + esc(t('rowsCount')) + '</p>';
+}
+
+async function copySheet(scope) {
+  const rows = sheetRows(scope);
+  const count = rows.length - 1;
+  if (!count) { setExportStatus(t('exportEmpty'), '', false); return; }
+  const text = tsvText(rows);
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch (e) { ok = false; }
+  const ta = document.getElementById('copy-fallback');
+  if (!ok && ta) {
+    ta.value = text;
+    ta.classList.add('show');
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy');
+    } catch (e) { ok = false; }
+  }
+  if (ok) {
+    setExportStatus('Copied ' + count + ' ' + t('rowsCount') + '. Paste into Excel, Google Sheets or WhatsApp.', 'ok', false);
+  } else {
+    setExportStatus(t('copyBlocked'), 'info', false);
+    if (ta) { ta.value = text; ta.classList.add('show'); }
+  }
+}
+
+async function shareSheet(scope) {
+  const classes = exportClasses(scope);
+  if (!classes.length) { setExportStatus(t('exportEmpty'), '', false); return; }
+  const label = scope === 'all' ? 'all-classes' : classes[0].name;
+  const name = 'marks-' + safeFile(label) + '-' + todayStr() + '.xlsx';
+  let file = null;
+  try {
+    const blob = buildXlsx(classes);
+    if (typeof File === 'function' && navigator.canShare) {
+      const candidate = new File([blob], name, { type: XLSX_TYPE });
+      if (navigator.canShare({ files: [candidate] })) file = candidate;
+    }
+  } catch (e) { file = null; }
+  if (file && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ files: [file], title: name });
+      setExportStatus('Sent to the share menu: ' + name + '. Pick Excel, Drive, WhatsApp or Gmail.', 'ok', false);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') { setExportStatus('Share canceled.', '', false); return; }
+    }
+  }
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: 'Marks', text: tsvText(sheetRows(scope)) });
+      setExportStatus('Sent to the share menu.', 'ok', false);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') { setExportStatus('Share canceled.', '', false); return; }
+    }
+  }
+  await copySheet(scope);
+  setExportStatus(t('shareNoApi') + ' Copied the sheet instead: paste it into WhatsApp or Excel.', 'ok', false);
 }
 
 function exportHtml() {
   const cls = activeClass();
   if (!cls) return '';
-  const error = exportProblems.length ? 'Could not prepare ' + Array.from(new Set(exportProblems)).join(' or ') + '. Try again.' : '';
+  const rows = sheetRows(exportScope);
+  const count = rows.length - 1;
+  const error = exportProblems.length ? 'Could not prepare ' + Array.from(new Set(exportProblems)).join(' or ') + '. Tap Retry.' : '';
+  const dl = [['xlsx', 'Excel'], ['csv', 'CSV']].map(function (e) {
+    const key = exportScope + '-' + e[0];
+    const item = exportFiles[key];
+    if (!item || !item.url) return '';
+    return '<a class="btn" data-download="' + key + '" href="' + esc(item.url) + '" download="' + esc(item.name) + '">' + e[1] + '</a>';
+  }).join('');
   return '<div class="sheet-inner">' +
     '<div class="sheet-head"><h2 id="sheet-title">' + esc(t('exportTitle')) + '</h2>' +
       '<button class="btn-quiet" data-close-sheet>' + esc(t('close')) + '</button></div>' +
-    '<p class="muted small">' + esc(cls.name) + ' · ' + cls.students.length + ' ' + esc(t(cls.students.length === 1 ? 'studentCount' : 'studentsCount')) + '</p>' +
+    '<div class="sheet-scope">' +
+      '<button class="chip plain" data-scope="one" aria-pressed="' + (exportScope === 'one') + '">' + esc(t('thisClass')) + '</button>' +
+      '<button class="chip plain" data-scope="all" aria-pressed="' + (exportScope === 'all') + '">' + esc(t('allClasses')) + ' (' + state.classes.length + ')</button>' +
+    '</div>' +
+    sheetHtml(exportScope) +
+    '<div class="sheet-actions">' +
+      '<button class="btn-primary" data-copy-sheet' + (count ? '' : ' disabled') + '>' + esc(t('copyBtn')) + '</button>' +
+      '<button data-share-sheet' + (count ? '' : ' disabled') + '>' + esc(t('shareBtn')) + '</button>' +
+    '</div>' +
     '<div id="export-status" role="status" class="export-status' + (error ? ' notice err' : '') + '">' +
       (error ? '<div>' + esc(error) + '</div><button class="btn-quiet" data-export-retry>Retry</button>' : '') + '</div>' +
+    '<textarea id="copy-fallback" class="copy-fallback" readonly aria-label="' + esc(t('copyBtn')) + '"></textarea>' +
+    (dl ? '<details style="margin-top:12px"><summary class="muted">' + esc(t('downloadInstead')) + '</summary>' +
+      '<p class="muted small" style="margin:8px 0">' + esc(t('downloadHint')) + '</p>' +
+      '<div class="export-actions">' + dl + '</div></details>' : '') +
     (androidStandalone() ? '<p class="muted small">No file? Open this page in a Chrome tab.</p>' : '') +
-    exportCard('one', t('thisClass')) + exportCard('all', t('allClasses') + ' (' + state.classes.length + ')') +
     '</div>';
 }
 
@@ -1306,7 +1439,10 @@ document.addEventListener('click', function (e) {
     return;
   }
   if (el.hasAttribute('data-undo')) { undoLast(); return; }
-  if (el.hasAttribute('data-export') && cls) { prepareExports(cls); openSheet('export'); return; }
+  if (el.hasAttribute('data-export') && cls) { exportScope = 'one'; prepareExports(cls); openSheet('export'); return; }
+  if (el.hasAttribute('data-scope')) { exportScope = el.getAttribute('data-scope') === 'all' ? 'all' : 'one'; renderSheet(); return; }
+  if (el.hasAttribute('data-copy-sheet')) { copySheet(exportScope); return; }
+  if (el.hasAttribute('data-share-sheet')) { shareSheet(exportScope); return; }
   if (el.hasAttribute('data-export-retry') && cls) { prepareExports(cls); renderSheet(); return; }
   if (el.hasAttribute('data-share-export')) {
     const item = exportFiles[el.getAttribute('data-share-export')];

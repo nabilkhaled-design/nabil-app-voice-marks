@@ -1,7 +1,7 @@
 {
   "name": "Voice marks",
   "short_name": "Voice marks",
-  "description": "إدخال Voice marks التلاميذ بالصوت ثم تصديرها إلى Excel",
+  "description": "Dictate student marks, then copy or share the sheet.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",
