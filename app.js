@@ -281,7 +281,8 @@ function tokenize(text) {
   String(text || '').split(/\s+/).filter(Boolean).forEach(function (word) {
     const asNumber = word.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
       .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
-      .replace(/[.,]$/, '');
+      .replace(/^[^\d]+/, '')
+      .replace(/[^\d]+$/, '');
     if (/^\d+[.,]\d+$/.test(asNumber)) {
       out.push({ n: asNumber, raw: asNumber });
       return;
