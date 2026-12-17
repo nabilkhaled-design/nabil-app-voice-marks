@@ -364,5 +364,54 @@ table.sheet-table td.c-name { white-space: normal; overflow-wrap: anywhere; }
 table.sheet-table tbody tr:last-child td { border-bottom: 0; }
 .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .sheet-actions button { min-height: 56px; font-size: 1.02rem; }
-.copy-fallback { display: none; margin-top: 10px; min-height: 120px; font-size: .8rem; }
-.copy-fallback.show { display: block; }
+.plain-btn { width: 100%; margin-top: 12px; }
+.plain-block { display: none; margin-top: 6px; }
+.plain-block.show { display: block; }
+.copy-fallback { margin-top: 0; min-height: 150px; font-size: .82rem; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.btn-select-all { width: 100%; margin-bottom: 8px; }
+
+/* ---------- name picking in the check sheet ---------- */
+.parse-row .picked { font-weight: 700; font-size: 1rem; margin-bottom: 8px; }
+.parse-row.loose-row { border-color: #e9d3a3; background: var(--warn-soft); }
+.pick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pick {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: .88rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  width: auto;
+  flex: 0 1 auto;
+}
+.pick.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pick.keep { border-style: dashed; color: var(--muted); }
+.pick.keep.on { background: var(--warn-soft); border-color: #e9d3a3; color: var(--warn); }
+.pick.more { color: var(--accent); }
+.more-list { margin-bottom: 10px; }
+
+/* ---------- roster / unmatched rows ---------- */
+.badge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 700;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid #e9d3a3;
+}
+table.marks tr.is-loose td { background: #fffdf6; }
+.loose-name { font-weight: 600; }
+table.marks select.assign {
+  display: block;
+  margin-top: 6px;
+  min-height: 40px;
+  padding: 4px 8px;
+  font-size: .82rem;
+  width: 100%;
+}
+#roster-card textarea { min-height: 120px; }

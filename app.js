@@ -77,11 +77,28 @@ const STR = {
   copyBtn: 'Copy',
   shareBtn: 'Share',
   rowsCount: 'rows',
+  rowOne: 'row',
+  rowsSaved: 'rows saved',
+  rowSaved: 'row saved',
   copyBlocked: 'Your browser blocked the automatic copy. The text is below: long-press it, Select all, Copy.',
   shareNoApi: 'This browser has no share menu.',
   downloadInstead: 'Download a file instead',
   downloadHint: 'Only if you want the file itself. Many phones block downloads; Copy and Share always work.',
   build: 'v3',
+  plainTextBtn: 'Plain text',
+  selectAll: 'Select all',
+  plainHint: 'Long-press the text, then tap Copy.',
+  rosterTitle: 'Class list',
+  rosterHint: 'Paste the names, one per line or separated by commas. Arabic or Latin, in the order you want.',
+  dictateNames: 'Dictate names',
+  addNamesShort: 'Add names',
+  keepAsTyped: 'Not in list',
+  moreNames: 'More…',
+  matchName: 'Match to',
+  notMatched: 'Not matched',
+  noNamesExport: 'No names in this class yet. Paste or dictate the list here, then the sheet appears.',
+  savedUnmatched: 'saved as typed (not in the list)',
+  skipNoMark: 'Rows with no mark are skipped.',
   rowDelete: 'Delete row',
   spokenWas: 'Heard',
   absentShort: 'A',
@@ -250,6 +267,13 @@ function matchNumber(tokens, i) {
 function tokenize(text) {
   const out = [];
   String(text || '').split(/\s+/).filter(Boolean).forEach(function (word) {
+    const asNumber = word.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+      .replace(/[.,]$/, '');
+    if (/^\d+[.,]\d+$/.test(asNumber)) {
+      out.push({ n: asNumber, raw: asNumber });
+      return;
+    }
     const parts = normBase(word).split(' ').filter(Boolean);
     if (!parts.length) return;
     const cleaned = word.replace(/^[.,;:!?\u061F\u060C\u061B"'\u00AB\u00BB()\[\]]+/, '')
@@ -307,44 +331,94 @@ function lev(a, b) {
   return prev[n];
 }
 
-function scoreName(spoken, name) {
-  const s = normBase(spoken);
-  const n = normBase(name);
-  if (!s || !n) return 0;
-  if (n === s) return 100;
-  if (n.indexOf(s) === 0 && s.length >= 3) return 86 - Math.min(10, n.length - s.length);
-  if (s.indexOf(n) === 0 && n.length >= 3) return 84;
-  if (n.indexOf(s) > 0 && s.length >= 4) return 70;
-  const lim = s.length <= 4 ? 1 : (s.length <= 8 ? 2 : 3);
-  const d = lev(s, n);
-  if (d <= lim) return 76 - d * 6;
-  const parts = n.split(' ');
-  for (let i = 0; i < parts.length; i++) {
-    const p = parts[i];
-    if (p.length < 3) continue;
-    if (p === s) return 74;
-    if (lev(p, s) <= (s.length <= 4 ? 1 : 2)) return 64;
+/* Arabic letter to Latin, so an Arabic name spoken aloud can meet the same
+   name written in Latin letters on the roster. */
+const AR_LATIN = {
+  '\u0627': 'a', '\u0628': 'b', '\u062A': 't', '\u062B': 't', '\u062C': 'j',
+  '\u062D': 'h', '\u062E': 'kh', '\u062F': 'd', '\u0630': 'd', '\u0631': 'r',
+  '\u0632': 'z', '\u0633': 's', '\u0634': 'sh', '\u0635': 's', '\u0636': 'd',
+  '\u0637': 't', '\u0638': 'd', '\u0639': 'a', '\u063A': 'gh', '\u0641': 'f',
+  '\u0642': 'k', '\u0643': 'k', '\u0644': 'l', '\u0645': 'm', '\u0646': 'n',
+  '\u0647': 'h', '\u0648': 'u', '\u064A': 'i', '\u0621': '', '\u0626': 'i',
+  '\u0624': 'u', '\u067E': 'p', '\u0686': 'ch', '\u06A4': 'v', '\u06AF': 'g'
+};
+
+function translit(input) {
+  const src = String(input == null ? '' : input);
+  let out = '';
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '\u064A' && i === 0) { out += 'y'; continue; }
+    if (ch === '\u0648' && i === 0) { out += 'w'; continue; }
+    out += (AR_LATIN[ch] !== undefined ? AR_LATIN[ch] : ch);
   }
-  return 0;
+  return out;
 }
 
-/* Best match plus alternatives for the confirm sheet. */
-function matchStudent(spoken, students) {
-  const scored = [];
-  for (let i = 0; i < students.length; i++) {
-    const st = students[i];
-    const sc = scoreName(spoken, st.name);
-    if (sc > 0) scored.push({ id: st.id, name: st.name, score: sc });
+/* Sounds that Arabic and Latin spell differently, folded to one form. */
+const PHON_FOLD = [
+  [/ch/g, 'sh'], [/ph/g, 'f'], [/ck/g, 'k'], [/c/g, 'k'], [/q/g, 'k'],
+  [/x/g, 'ks'], [/th/g, 't'], [/dh/g, 'd'], [/kh/g, 'k'], [/gh/g, 'g'],
+  [/ou/g, 'u'], [/oo/g, 'u'], [/ee/g, 'i'], [/ea/g, 'i'], [/aa/g, 'a'],
+  [/ii/g, 'i'], [/uu/g, 'u'], [/y/g, 'i'], [/(.)\1+/g, '$1']
+];
+
+function foldName(input) {
+  let x = translit(normBase(input)).toLowerCase();
+  for (let i = 0; i < PHON_FOLD.length; i++) x = x.replace(PHON_FOLD[i][0], PHON_FOLD[i][1]);
+  return x.replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function nameSim(x, y) {
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  let sc;
+  if (x.length >= 3 && y.indexOf(x) === 0) sc = 0.92 - Math.min(0.16, (y.length - x.length) * 0.04);
+  else if (y.length >= 3 && x.indexOf(y) === 0) sc = 0.92 - Math.min(0.16, (x.length - y.length) * 0.04);
+  else {
+    const d = lev(x, y);
+    sc = Math.max(0, 1 - d / Math.max(x.length, y.length));
   }
-  scored.sort(function (a, b) { return b.score - a.score; });
-  const best = scored[0] || null;
-  const tied = scored.length > 1 && best && scored[1].score === best.score;
-  return {
-    id: best && best.score >= 60 && !tied ? best.id : null,
-    best: best,
-    tied: !!tied,
-    cands: scored.slice(0, 8)
-  };
+  // A different first sound means a different name far more often than a
+  // different middle letter does.
+  if (x.charAt(0) !== y.charAt(0)) sc *= 0.55;
+  return sc;
+}
+
+/* 0..100. Compares the folded sound of both names, whole and word by word,
+   so an Arabic name meets its Latin spelling. */
+function scoreName(spoken, name) {
+  const a = foldName(spoken);
+  const b = foldName(name);
+  if (!a || !b) return 0;
+  let best = nameSim(a, b);
+  const at = a.split(' ');
+  const bt = b.split(' ');
+  for (let i = 0; i < at.length; i++) {
+    if (at[i].length < 2) continue;
+    for (let j = 0; j < bt.length; j++) {
+      if (bt[j].length < 2) continue;
+      best = Math.max(best, nameSim(at[i], bt[j]) * 0.97);
+    }
+  }
+  const sa = a.replace(/[aeiou]/g, '');
+  const sb = b.replace(/[aeiou]/g, '');
+  if (sa.length >= 2 && sa === sb) best = Math.max(best, 0.9);
+  return Math.round(best * 100);
+}
+
+/* Best pick plus the next two names to tap, for the check sheet. */
+function matchStudent(spoken, students) {
+  const scored = students.filter(function (st) { return !st.unassigned; }).map(function (st) {
+    return { id: st.id, name: st.name, score: scoreName(spoken, st.name) };
+  });
+  scored.sort(function (a, b) { return b.score - a.score || String(a.name).localeCompare(String(b.name)); });
+  const cands = scored.slice(0, 3);
+  const top = cands[0];
+  const next = cands[1];
+  const clear = top && top.score >= 70 && (!next || top.score - next.score >= 10);
+  const best = clear ? top : null;
+  return { id: best ? best.id : null, best: best, cands: cands };
 }
 
 /* =========================================================
@@ -726,6 +800,7 @@ let speechNotice = '';
 let listening = false;
 let rec = null;
 let finalText = '';
+let micMode = 'marks';
 
 function micSvg() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/>' +
@@ -783,11 +858,23 @@ function tableHtml(cls) {
   if (!cls.students.length) {
     return '<p class="muted">' + esc(t('noStudents')) + '</p>';
   }
+  const named = cls.students.filter(function (x) { return !x.unassigned; });
   const rows = cls.students.map(function (s, i) {
     const absent = s.mark === ABSENT;
-    return '<tr class="' + (absent ? 'is-absent' : '') + '">' +
+    let nameCell = esc(s.name);
+    if (s.unassigned) {
+      const opts = ['<option value="">' + esc(t('matchName')) + '…</option>'].concat(
+        named.map(function (x) {
+          return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>';
+        })
+      ).join('');
+      nameCell = '<span class="loose-name">' + esc(s.name) + '</span>' +
+        '<span class="badge">' + esc(t('notMatched')) + '</span>' +
+        '<select class="assign" data-assign="' + esc(s.id) + '" aria-label="' + esc(t('matchName')) + '">' + opts + '</select>';
+    }
+    return '<tr class="' + (absent ? 'is-absent' : '') + (s.unassigned ? ' is-loose' : '') + '">' +
       '<td class="idx">' + (i + 1) + '</td>' +
-      '<td class="name">' + esc(s.name) + '</td>' +
+      '<td class="name">' + nameCell + '</td>' +
       '<td class="mark"><input type="number" inputmode="decimal" step="0.5" min="0" max="' + cls.max + '"' +
       ' value="' + (absent || s.mark == null ? '' : s.mark) + '" data-mark="' + s.id + '"' +
       ' aria-label="' + esc(t('markCol') + ' ' + s.name) + '"' + (absent ? ' disabled' : '') + '></td>' +
@@ -826,6 +913,19 @@ function renderClass() {
         '<input type="date" id="session-date" value="' + esc(cls.sessionDate) + '" style="max-width:180px">' +
       '</div>' +
       '<div id="stats" style="margin-top:12px">' + statsHtml(cls) + '</div>' +
+    '</div>' +
+
+    '<div class="card" id="roster-card">' +
+      '<div class="row spread" style="margin-bottom:6px">' +
+        '<h3>' + esc(t('rosterTitle')) + ' (' + cls.students.length + ')</h3>' +
+        '<button class="btn-quiet" data-names>' + esc(t('namesTitle')) + '</button>' +
+      '</div>' +
+      '<p class="muted small" style="margin:0 0 8px">' + esc(t('rosterHint')) + '</p>' +
+      '<textarea id="roster-text" placeholder="خالد بناني&#10;سلمى العلمي"></textarea>' +
+      '<div class="row" style="gap:8px;margin-top:8px">' +
+        '<button class="btn-primary" data-add-names style="flex:1">' + esc(t('addNamesShort')) + '</button>' +
+        '<button data-dictate-names style="flex:1">' + esc(t('dictateNames')) + '</button>' +
+      '</div>' +
     '</div>' +
 
     '<div class="card" id="voice-card">' +
@@ -908,10 +1008,9 @@ function renderSheet() {
   sh.scrollTop = 0;
 }
 
-function rowReady(cls, r) {
-  if (!r.studentId) return false;
-  if (r.absent) return true;
-  return typeof r.value === 'number' && isFinite(r.value) && r.value >= 0 && r.value <= cls.max;
+function rowPickedName(cls, r) {
+  const st = r.studentId ? cls.students.filter(function (x) { return x.id === r.studentId; })[0] : null;
+  return st ? st.name : '';
 }
 
 function confirmHtml() {
@@ -920,27 +1019,37 @@ function confirmHtml() {
   const rows = ui.sheetData.rows;
   const tooBig = rows.some(function (r) { return !r.absent && typeof r.value === 'number' && r.value > cls.max; });
   const body = rows.map(function (r, i) {
-    const ok = rowReady(cls, r);
-    const opts = ['<option value="">' + esc(t('unknown')) + '</option>'].concat(
-      cls.students.map(function (s) {
-        return '<option value="' + s.id + '"' + (r.studentId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
-      })
-    ).join('');
-    return '<div class="parse-row' + (ok ? '' : ' flag') + '">' +
+    const picked = rowPickedName(cls, r);
+    const shown = (r.cands || []).filter(function (c) {
+      return c.score >= 35 || c.id === r.studentId;
+    }).slice(0, 3);
+    const chips = shown.map(function (c) {
+      const on = r.studentId === c.id;
+      return '<button class="pick' + (on ? ' on' : '') + '" data-pick="' + i + '" data-pick-id="' + esc(c.id) + '"' +
+        ' aria-pressed="' + on + '">' + esc(c.name) + (on ? ' ✓' : '') + '</button>';
+    }).join('');
+    const keep = r.studentId ? '' :
+      '<button class="pick keep on" data-pick="' + i + '" data-pick-id="__none" aria-pressed="true">' + esc(t('keepAsTyped')) + '</button>';
+    const options = ['<option value="__none"' + (r.studentId ? '' : ' selected') + '>' + esc(t('keepAsTyped')) + '</option>']
+      .concat(cls.students.filter(function (x) { return !x.unassigned; }).map(function (x) {
+        return '<option value="' + esc(x.id) + '"' + (r.studentId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>';
+      })).join('');
+    return '<div class="parse-row' + (picked ? '' : ' loose-row') + '">' +
       '<div class="spoken">' + esc(t('spokenWas')) + ': ' + esc(r.spoken || (r.absent ? t('absentCol') : '—')) + '</div>' +
+      (picked ? '<div class="picked">' + esc(picked) + '</div>' : '') +
+      '<div class="pick-row">' + chips + keep +
+        '<button class="pick more" data-more="' + i + '">' + esc(t('moreNames')) + '</button>' +
+      '</div>' +
+      '<select class="more-list" data-row-name="' + i + '" aria-label="' + esc(t('matchName')) + '" hidden>' + options + '</select>' +
       '<div class="line">' +
-        '<select data-row-name="' + i + '" aria-label="' + esc(t('nameCol')) + '">' + opts + '</select>' +
         '<input type="number" inputmode="decimal" step="0.5" min="0" max="' + cls.max + '" data-row-mark="' + i + '"' +
           ' value="' + (r.absent || r.value == null ? '' : r.value) + '" aria-label="' + esc(t('markCol')) + '"' +
           (r.absent ? ' disabled' : '') + '>' +
+        '<button class="toggle-abs" data-row-abs="' + i + '" aria-pressed="' + r.absent + '">' + esc(t('absentShort')) + '</button>' +
         '<button class="del" data-row-del="' + i + '" aria-label="' + esc(t('rowDelete')) + '">×</button>' +
       '</div>' +
-      '<button class="toggle-abs" data-row-abs="' + i + '" aria-pressed="' + r.absent + '" style="margin-top:8px">' +
-        esc(t('absentCol')) + '</button>' +
       '</div>';
   }).join('');
-
-  const ready = rows.length > 0 && rows.every(function (r) { return rowReady(cls, r); });
 
   return '<div class="sheet-inner">' +
     '<div class="sheet-head"><h2 id="sheet-title">' + esc(t('confirmTitle')) + '</h2>' +
@@ -948,39 +1057,32 @@ function confirmHtml() {
     (tooBig ? '<div class="notice">' + esc(t('useScale20')) +
       ' <button class="btn-quiet" data-max20>' + esc(t('switchTo20')) + '</button></div>' : '') +
     (rows.length ? body : '<p class="muted">' + esc(t('nothingToApply')) + '</p>') +
+    (rows.some(function (r) { return !r.absent && (r.value == null || !isFinite(r.value)); })
+      ? '<p class="muted small center" style="margin-top:10px">' + esc(t('skipNoMark')) + '</p>' : '') +
     '<div class="footer-actions">' +
       '<button data-cancel-sheet>' + esc(t('cancel')) + '</button>' +
-      '<button class="btn-primary" data-confirm' + (ready ? '' : ' disabled') + '>' + esc(t('confirm')) + '</button>' +
+      '<button class="btn-primary" data-confirm' + (rows.length ? '' : ' disabled') + '>' + esc(t('confirm')) + '</button>' +
     '</div>' +
-    '<p class="muted small center" id="confirm-hint" style="margin-top:8px">' + (ready ? '' : esc(t('rowsIncomplete'))) + '</p>' +
     '</div>';
-}
-
-function refreshConfirmButton() {
-  const cls = activeClass();
-  const btn = document.querySelector('[data-confirm]');
-  const hint = document.getElementById('confirm-hint');
-  if (!cls || !btn || !ui.sheetData) return;
-  const rows = ui.sheetData.rows;
-  const ready = rows.length > 0 && rows.every(function (r) { return rowReady(cls, r); });
-  if (ready) btn.removeAttribute('disabled');
-  else btn.setAttribute('disabled', 'disabled');
-  if (hint) hint.textContent = ready ? '' : t('rowsIncomplete');
 }
 
 function namesHtml() {
   const cls = activeClass();
   if (!cls) return '';
   const list = cls.students.map(function (s, i) {
-    return '<li style="margin-bottom:8px" class="row spread"><span class="grow">' + (i + 1) + '. ' + esc(s.name) + '</span>' +
+    return '<li style="margin-bottom:8px" class="row spread"><span class="grow">' + (i + 1) + '. ' + esc(s.name) +
+      (s.unassigned ? ' <span class="badge">' + esc(t('notMatched')) + '</span>' : '') + '</span>' +
       '<button class="btn-quiet" data-del-student="' + s.id + '" aria-label="' + esc(t('rowDelete')) + '">×</button></li>';
   }).join('');
   return '<div class="sheet-inner">' +
     '<div class="sheet-head"><h2 id="sheet-title">' + esc(t('namesTitle')) + '</h2>' +
       '<button class="btn-quiet" data-close-sheet>' + esc(t('close')) + '</button></div>' +
-    '<p class="muted small">' + esc(t('namesHint')) + '</p>' +
-    '<textarea id="names-text" placeholder="أحمد بناني&#10;سلمى العلمي"></textarea>' +
-    '<button class="btn-primary" data-add-names style="width:100%;margin-top:8px">' + esc(t('addNames')) + '</button>' +
+    '<p class="muted small">' + esc(t('rosterHint')) + '</p>' +
+    '<textarea id="names-text" placeholder="خالد بناني&#10;سلمى العلمي"></textarea>' +
+    '<div class="row" style="gap:8px;margin-top:8px">' +
+      '<button class="btn-primary" data-add-names style="flex:1">' + esc(t('addNames')) + '</button>' +
+      '<button data-dictate-names style="flex:1">' + esc(t('dictateNames')) + '</button>' +
+    '</div>' +
     '<div class="card" style="margin-top:14px">' +
       '<div class="row" style="gap:8px"><input id="one-name" type="text" placeholder="' + esc(t('oneName')) + '">' +
       '<button data-add-one>' + esc(t('addOne')) + '</button></div>' +
@@ -1048,6 +1150,21 @@ function sheetHtml(scope) {
     '<p class="muted small" style="margin:8px 0 0">' + total + ' ' + esc(t('rowsCount')) + '</p>';
 }
 
+function showPlainText(select, scope) {
+  const ta = document.getElementById('copy-fallback');
+  const block = document.getElementById('plain-block');
+  if (!ta || !block) return;
+  ta.value = tsvText(sheetRows(scope || exportScope));
+  block.classList.add('show');
+  if (select !== false) {
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+    } catch (e) { /* selection is a convenience, not a requirement */ }
+  }
+}
+
 async function copySheet(scope) {
   const rows = sheetRows(scope);
   const count = rows.length - 1;
@@ -1060,22 +1177,14 @@ async function copySheet(scope) {
       ok = true;
     }
   } catch (e) { ok = false; }
-  const ta = document.getElementById('copy-fallback');
-  if (!ok && ta) {
-    ta.value = text;
-    ta.classList.add('show');
-    try {
-      ta.focus();
-      ta.select();
-      ta.setSelectionRange(0, text.length);
-      ok = document.execCommand('copy');
-    } catch (e) { ok = false; }
+  if (!ok) {
+    showPlainText(true, scope);
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   }
   if (ok) {
-    setExportStatus('Copied ' + count + ' ' + t('rowsCount') + '. Paste into Excel, Google Sheets or WhatsApp.', 'ok', false);
+    setExportStatus('Copied ' + count + ' ' + t(count === 1 ? 'rowOne' : 'rowsCount') + '. Paste into Excel, Google Sheets or WhatsApp.', 'ok', false);
   } else {
     setExportStatus(t('copyBlocked'), 'info', false);
-    if (ta) { ta.value = text; ta.classList.add('show'); }
   }
 }
 
@@ -1117,6 +1226,18 @@ async function shareSheet(scope) {
 function exportHtml() {
   const cls = activeClass();
   if (!cls) return '';
+  if (!cls.students.length) {
+    return '<div class="sheet-inner">' +
+      '<div class="sheet-head"><h2 id="sheet-title">' + esc(t('exportTitle')) + '</h2>' +
+        '<button class="btn-quiet" data-close-sheet>' + esc(t('close')) + '</button></div>' +
+      '<p class="muted">' + esc(t('noNamesExport')) + '</p>' +
+      '<textarea id="roster-sheet-text" placeholder="خالد بناني&#10;سلمى العلمي"></textarea>' +
+      '<div class="row" style="gap:8px;margin-top:8px">' +
+        '<button class="btn-primary" data-add-names style="flex:1">' + esc(t('addNamesShort')) + '</button>' +
+        '<button data-dictate-names style="flex:1">' + esc(t('dictateNames')) + '</button>' +
+      '</div>' +
+      '</div>';
+  }
   const rows = sheetRows(exportScope);
   const count = rows.length - 1;
   const error = exportProblems.length ? 'Could not prepare ' + Array.from(new Set(exportProblems)).join(' or ') + '. Tap Retry.' : '';
@@ -1140,7 +1261,12 @@ function exportHtml() {
     '</div>' +
     '<div id="export-status" role="status" class="export-status' + (error ? ' notice err' : '') + '">' +
       (error ? '<div>' + esc(error) + '</div><button class="btn-quiet" data-export-retry>Retry</button>' : '') + '</div>' +
-    '<textarea id="copy-fallback" class="copy-fallback" readonly aria-label="' + esc(t('copyBtn')) + '"></textarea>' +
+    '<button class="plain-btn" data-plain-text>' + esc(t('plainTextBtn')) + '</button>' +
+    '<div id="plain-block" class="plain-block">' +
+      '<button class="btn-select-all btn-primary" data-select-all>' + esc(t('selectAll')) + '</button>' +
+      '<textarea id="copy-fallback" class="copy-fallback" readonly spellcheck="false" aria-label="' + esc(t('plainTextBtn')) + '"></textarea>' +
+      '<p class="muted small" style="margin:8px 0 0">' + esc(t('plainHint')) + '</p>' +
+    '</div>' +
     (dl ? '<details style="margin-top:12px"><summary class="muted">' + esc(t('downloadInstead')) + '</summary>' +
       '<p class="muted small" style="margin:8px 0">' + esc(t('downloadHint')) + '</p>' +
       '<div class="export-actions">' + dl + '</div></details>' : '') +
@@ -1201,19 +1327,41 @@ function addNamesFromText(text) {
   const seen = {};
   cls.students.forEach(function (s) { seen[normBase(s.name)] = true; });
   let added = 0;
-  String(text || '').split(/[\r\n]+/).forEach(function (line) {
-    let raw = line.replace(/^\s*\d+\s*[.)\-\u2013]\s*/, '');
-    const cells = raw.split('\t').map(function (c) { return c.trim(); }).filter(Boolean);
-    let name = (cells[0] || raw).replace(/\s+/g, ' ').trim();
-    if (!name) return;
-    const key = normBase(name);
-    if (!key || seen[key]) return;
-    seen[key] = true;
-    cls.students.push({ id: uid(), name: name, mark: null });
-    added++;
-  });
+  String(text || '')
+    .replace(/\s+\u0648\s+/g, '\n')
+    .split(/[\r\n,;\u060C\u061B\t]+/)
+    .forEach(function (line) {
+      const raw = String(line || '').replace(/^\s*\d+\s*[.)\-\u2013]\s*/, '');
+      const cells = raw.split(/\t/).map(function (c) { return c.trim(); }).filter(Boolean);
+      const name = (cells[0] || raw).replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      if (/^[\d\s.,]+$/.test(name)) return;
+      const key = normBase(name);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      cls.students.push({ id: uid(), name: name, mark: null });
+      added++;
+    });
   if (added) save();
   return added;
+}
+
+function assignLoose(select) {
+  const cls = activeClass();
+  if (!cls) return;
+  const looseId = select.getAttribute('data-assign');
+  const targetId = select.value;
+  if (!targetId) return;
+  const loose = cls.students.filter(function (x) { return x.id === looseId; })[0];
+  const target = cls.students.filter(function (x) { return x.id === targetId; })[0];
+  if (!loose || !target) return;
+  pushHistory(cls);
+  target.mark = loose.mark;
+  target.unassigned = false;
+  cls.students = cls.students.filter(function (x) { return x.id !== looseId; });
+  save();
+  render();
+  toast(t('matchName') + ' ' + target.name);
 }
 
 function setMarkValue(sid, raw) {
@@ -1262,33 +1410,39 @@ function openConfirmFromText(text) {
 function applyPending() {
   const cls = activeClass();
   if (!cls || !ui.sheetData) return;
-  const rows = ui.sheetData.rows.filter(function (r) { return rowReady(cls, r); });
+  const rows = ui.sheetData.rows.filter(function (r) {
+    return r.absent || (typeof r.value === 'number' && isFinite(r.value));
+  });
   if (!rows.length) { toast(t('nothingToApply')); return; }
   pushHistory(cls);
   let n = 0;
+  let loose = 0;
   rows.forEach(function (r) {
-    const st = cls.students.filter(function (s) { return s.id === r.studentId; })[0];
-    if (!st) return;
-    st.mark = r.absent ? ABSENT : Number(r.value);
+    const mark = r.absent ? ABSENT : Number(r.value);
+    if (r.studentId) {
+      const st = cls.students.filter(function (x) { return x.id === r.studentId; })[0];
+      if (!st) return;
+      st.mark = mark;
+      st.unassigned = false;
+      n++;
+      return;
+    }
+    const typed = String(r.spoken || '').trim();
+    cls.students.push({
+      id: uid(),
+      name: typed || (t('nameCol') + ' ' + (n + 1)),
+      mark: mark,
+      unassigned: true
+    });
     n++;
+    loose++;
   });
   save();
   finalText = '';
   closeSheet();
   render();
-  toast(n + ' ' + t('applied'));
-}
-
-function flagRow(el) {
-  const cls = activeClass();
-  if (!cls || !ui.sheetData) return;
-  const holder = el.closest('[data-row-name],[data-row-mark]');
-  if (!holder) return;
-  const attr = holder.hasAttribute('data-row-name') ? 'data-row-name' : 'data-row-mark';
-  const i = Number(holder.getAttribute(attr));
-  const r = ui.sheetData.rows[i];
-  const wrap = holder.closest('.parse-row');
-  if (r && wrap) wrap.classList.toggle('flag', !rowReady(cls, r));
+  toast(t(n === 1 ? 'rowSaved' : 'rowsSaved').replace(/^/, n + ' ') +
+    (loose ? ' · ' + loose + ' ' + t('savedUnmatched') : ''));
 }
 
 /* =========================================================
@@ -1312,8 +1466,9 @@ function updateSpeechChips() {
   }
 }
 
-function startMic() {
+function startMic(mode) {
   if (!activeClass()) return;
+  micMode = mode === 'names' ? 'names' : 'marks';
   const SR = speechCtor();
   if (!SR) { setSpeechNotice(t('speechUnsupported'), 'err'); return; }
   finalText = '';
@@ -1356,10 +1511,15 @@ function startMic() {
     listening = false;
     updateMicUI();
     const said = finalText.trim();
-    if (said) {
-      finalText = '';
-      openConfirmFromText(said);
+    finalText = '';
+    if (!said) return;
+    if (micMode === 'names') {
+      const n = addNamesFromText(said);
+      render();
+      toast(n ? n + ' ' + t('studentsCount') : t('noStudents'));
+      return;
     }
+    openConfirmFromText(said);
   };
   try {
     rec.start();
@@ -1414,13 +1574,34 @@ document.addEventListener('click', function (e) {
   }
   if (el.hasAttribute('data-names')) { openSheet('names'); return; }
   if (el.hasAttribute('data-add-names')) {
-    const ta = document.getElementById('names-text');
+    const ta = document.getElementById('roster-sheet-text') ||
+      document.getElementById('names-text') ||
+      document.getElementById('roster-text');
     const n = addNamesFromText(ta ? ta.value : '');
     if (ta) ta.value = '';
+    if (ui.sheet === 'export' && cls) prepareExports(cls);
     render();
     toast(n ? n + ' ' + t('studentsCount') : t('noStudents'));
     return;
   }
+  if (el.hasAttribute('data-dictate-names')) { startMic('names'); return; }
+  if (el.hasAttribute('data-pick')) {
+    if (!ui.sheetData) return;
+    const i = Number(el.getAttribute('data-pick'));
+    const r = ui.sheetData.rows[i];
+    if (!r) return;
+    const id = el.getAttribute('data-pick-id');
+    r.studentId = id === '__none' ? null : id;
+    renderSheet();
+    return;
+  }
+  if (el.hasAttribute('data-more')) {
+    const i = Number(el.getAttribute('data-more'));
+    const sel = document.querySelector('select[data-row-name="' + i + '"]');
+    if (sel) { sel.hidden = false; sel.focus(); }
+    return;
+  }
+
   if (el.hasAttribute('data-add-one')) {
     const inp = document.getElementById('one-name');
     const n = addNamesFromText(inp ? inp.value : '');
@@ -1443,6 +1624,8 @@ document.addEventListener('click', function (e) {
   if (el.hasAttribute('data-scope')) { exportScope = el.getAttribute('data-scope') === 'all' ? 'all' : 'one'; renderSheet(); return; }
   if (el.hasAttribute('data-copy-sheet')) { copySheet(exportScope); return; }
   if (el.hasAttribute('data-share-sheet')) { shareSheet(exportScope); return; }
+  if (el.hasAttribute('data-plain-text')) { showPlainText(true, exportScope); return; }
+  if (el.hasAttribute('data-select-all')) { showPlainText(true, exportScope); return; }
   if (el.hasAttribute('data-export-retry') && cls) { prepareExports(cls); renderSheet(); return; }
   if (el.hasAttribute('data-share-export')) {
     const item = exportFiles[el.getAttribute('data-share-export')];
@@ -1512,21 +1695,19 @@ document.addEventListener('input', function (e) {
     const r = ui.sheetData.rows[i];
     if (r) {
       r.value = rowMark.value === '' ? null : Number(String(rowMark.value).replace(',', '.'));
-      flagRow(rowMark);
-      refreshConfirmButton();
     }
   }
 });
 
 document.addEventListener('change', function (e) {
+  const assignSel = e.target.closest('[data-assign]');
+  if (assignSel) { assignLoose(assignSel); return; }
   const sel = e.target.closest('[data-row-name]');
   if (sel && ui.sheetData) {
     const i = Number(sel.getAttribute('data-row-name'));
     const r = ui.sheetData.rows[i];
     if (r) {
-      r.studentId = sel.value || null;
-      flagRow(sel);
-      refreshConfirmButton();
+      r.studentId = sel.value && sel.value !== '__none' ? sel.value : null;
     }
     return;
   }
@@ -1545,7 +1726,20 @@ document.addEventListener('keydown', function (e) {
    ========================================================= */
 function init() {
   render();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const noSW = !!document.querySelector('meta[name="no-sw"]');
+  if (noSW && 'serviceWorker' in navigator) {
+    // This copy must never be served from a worker or a stale cache: drop any
+    // registration from a parent folder that would cover this page.
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) {
+        const scopePath = new URL(r.scope).pathname;
+        if (scopePath !== location.pathname && location.pathname.indexOf(scopePath) === 0) {
+          r.unregister().catch(function () { /* nothing else to do */ });
+        }
+      });
+    }).catch(function () { /* no worker support, nothing to clear */ });
+  }
+  if (!noSW && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(function () { /* offline mode unavailable */ });
   }
 }
