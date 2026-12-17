@@ -91,6 +91,8 @@ const STR = {
   xlsxNoSupport: 'This browser cannot read .xlsx here. Save the file as CSV and pick that instead.',
   badFile: 'That file could not be read. Try an .xlsx or a .csv file.',
   fileEmpty: 'That file has no names in it.',
+  pickRight: 'Pick the right student',
+  leftOut: 'not matched to a student, left out of this sheet',
   rowSaved: 'row saved',
   copyBlocked: 'Your browser blocked the automatic copy. The text is below: long-press it, Select all, Copy.',
   shareNoApi: 'This browser has no share menu.',
@@ -420,18 +422,60 @@ function scoreName(spoken, name) {
   return Math.round(best * 100);
 }
 
-/* Best pick plus the next two names to tap, for the check sheet. */
+/* Same name once the sounds are folded: خالد = خالد, or the first name of
+   خالد بناني said on its own. */
+function isExactName(spoken, name) {
+  const a = foldName(spoken);
+  const b = foldName(name);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const parts = b.split(' ');
+  return parts.length > 1 && parts[0] === a;
+}
+
+/* One letter apart, same first sound, same length: Khalid / Khaled. */
+function isNearExactName(spoken, name) {
+  const a = foldName(spoken);
+  const b = foldName(name);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.charAt(0) !== b.charAt(0)) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  return lev(a, b) <= 1;
+}
+
+/* Best pick plus the next two names to tap, for the check sheet.
+   A name is only picked for him when it is exact or one letter off and no
+   other name is anywhere near: a mark on the wrong pupil is the one mistake
+   this app cannot make. Everything else asks him to choose. */
 function matchStudent(spoken, students) {
-  const scored = students.filter(function (st) { return !st.unassigned; }).map(function (st) {
-    return { id: st.id, name: st.name, score: scoreName(spoken, st.name) };
+  const list = students.filter(function (st) { return !st.unassigned; });
+  const scored = list.map(function (st) {
+    return {
+      id: st.id,
+      name: st.name,
+      score: scoreName(spoken, st.name),
+      exact: isExactName(spoken, st.name),
+      near: isNearExactName(spoken, st.name)
+    };
   });
-  scored.sort(function (a, b) { return b.score - a.score || String(a.name).localeCompare(String(b.name)); });
-  const cands = scored.slice(0, 3);
-  const top = cands[0];
-  const next = cands[1];
-  const clear = top && top.score >= 70 && (!next || top.score - next.score >= 10);
-  const best = clear ? top : null;
-  return { id: best ? best.id : null, best: best, cands: cands };
+  scored.sort(function (a, b) {
+    const rank = function (c) { return (c.exact ? 2 : 0) + (c.near ? 1 : 0); };
+    return rank(b) - rank(a) || b.score - a.score || String(a.name).localeCompare(String(b.name));
+  });
+  const top = scored[0] || null;
+  const runner = scored[1] || null;
+  const competing = !!runner && (runner.exact || runner.near || runner.score >= 65);
+  const confident = !!top && (top.exact || top.near) && !competing;
+  const cands = scored.filter(function (c, i) {
+    return i < 3 && (c.exact || c.near || c.score >= 35);
+  }).slice(0, 3);
+  return {
+    id: confident ? top.id : null,
+    best: confident ? top : null,
+    ask: !!top && !confident,
+    cands: cands
+  };
 }
 
 /* =========================================================
@@ -890,7 +934,7 @@ function classGrid(cls) {
   rows.push([
     { v: '#', s: 2 }, { v: t('nameCol'), s: 2 }, { v: t('markCol'), s: 2 }, { v: t('absentCol'), s: 2 }
   ]);
-  cls.students.forEach(function (s, i) {
+  cls.students.filter(function (s) { return !s.unassigned; }).forEach(function (s, i) {
     const absent = s.mark === ABSENT;
     rows.push([
       { v: i + 1, t: 'n' },
@@ -981,7 +1025,7 @@ function csvText(classes) {
   const lines = [];
   lines.push([t('classLabel'), t('dateLabel'), '#', t('nameCol'), t('markCol'), t('absentCol')].map(q).join(','));
   classes.forEach(function (cls) {
-    cls.students.forEach(function (s, i) {
+    cls.students.filter(function (s) { return !s.unassigned; }).forEach(function (s, i) {
       const absent = s.mark === ABSENT;
       lines.push([
         q(text(cls.name)), q(cls.sessionDate), q(i + 1), q(text(s.name)),
@@ -1101,7 +1145,8 @@ async function shareExport(item) {
 
 /* ---------------- stats ---------------- */
 function stats(cls) {
-  const nums = cls.students.filter(function (s) { return typeof s.mark === 'number' && isFinite(s.mark); });
+  const named = cls.students.filter(function (s) { return !s.unassigned; });
+  const nums = named.filter(function (s) { return typeof s.mark === 'number' && isFinite(s.mark); });
   const sum = nums.reduce(function (a, s) { return a + s.mark; }, 0);
   const avg = nums.length ? Math.round((sum / nums.length) * 10) / 10 : null;
   const pass = nums.filter(function (s) { return s.mark >= cls.max / 2; }).length;
@@ -1109,9 +1154,9 @@ function stats(cls) {
   return {
     avg: avg,
     pass: pass,
-    total: cls.students.length,
+    total: named.length,
     marked: nums.length,
-    absent: cls.students.filter(function (s) { return s.mark === ABSENT; }).length,
+    absent: named.filter(function (s) { return s.mark === ABSENT; }).length,
     weakest: weakest
   };
 }
@@ -1361,7 +1406,8 @@ function confirmHtml() {
       })).join('');
     return '<div class="parse-row' + (picked ? '' : ' loose-row') + '">' +
       '<div class="spoken">' + esc(t('spokenWas')) + ': ' + esc(r.spoken || (r.absent ? t('absentCol') : '—')) + '</div>' +
-      (picked ? '<div class="picked">' + esc(picked) + '</div>' : '') +
+      (picked ? '<div class="picked">' + esc(picked) + '</div>'
+        : (r.ask && (r.cands || []).length ? '<div class="ask">' + esc(t('pickRight')) + '</div>' : '')) +
       '<div class="pick-row">' + chips + keep +
         '<button class="pick more" data-more="' + i + '">' + esc(t('moreNames')) + '</button>' +
       '</div>' +
@@ -1432,7 +1478,7 @@ function exportClasses(scope) {
 function sheetRows(scope) {
   const rows = [[t('classLabel'), t('dateLabel'), '#', t('nameCol'), t('markCol'), t('absentCol')]];
   exportClasses(scope).forEach(function (cls) {
-    cls.students.forEach(function (s, i) {
+    cls.students.filter(function (s) { return !s.unassigned; }).forEach(function (s, i) {
       const absent = s.mark === ABSENT;
       rows.push([
         cls.name, cls.sessionDate, String(i + 1), s.name,
@@ -1458,7 +1504,7 @@ function sheetHtml(scope) {
   let body = '';
   let total = 0;
   classes.forEach(function (cls) {
-    cls.students.forEach(function (s, i) {
+    cls.students.filter(function (s) { return !s.unassigned; }).forEach(function (s, i) {
       const absent = s.mark === ABSENT;
       total++;
       body += '<tr>' + (showClass ? '<td class="c-class">' + esc(cls.name) + '</td>' : '') +
@@ -1549,6 +1595,12 @@ async function shareSheet(scope) {
   setExportStatus(t('shareNoApi') + ' Copied the sheet instead: paste it into WhatsApp or Excel.', 'ok', false);
 }
 
+function unmatchedCount(scope) {
+  return exportClasses(scope).reduce(function (n, cls) {
+    return n + cls.students.filter(function (s) { return s.unassigned; }).length;
+  }, 0);
+}
+
 function exportHtml() {
   const cls = activeClass();
   if (!cls) return '';
@@ -1582,6 +1634,9 @@ function exportHtml() {
       '<button class="chip plain" data-scope="all" aria-pressed="' + (exportScope === 'all') + '">' + esc(t('allClasses')) + ' (' + state.classes.length + ')</button>' +
     '</div>' +
     sheetHtml(exportScope) +
+    (unmatchedCount(exportScope)
+      ? '<p class="muted small" style="margin:8px 0 0">' + unmatchedCount(exportScope) + ' ' + esc(t('leftOut')) + '</p>'
+      : '') +
     '<div class="sheet-actions">' +
       '<button class="btn-primary" data-copy-sheet' + (count ? '' : ' disabled') + '>' + esc(t('copyBtn')) + '</button>' +
       '<button data-share-sheet' + (count ? '' : ' disabled') + '>' + esc(t('shareBtn')) + '</button>' +
@@ -1740,7 +1795,7 @@ function openConfirmFromText(text) {
     source: src,
     rows: items.map(function (it) {
       const m = it.spoken ? matchStudent(it.spoken, cls.students) : { id: null, cands: [] };
-      return { spoken: it.spoken, studentId: m.id, cands: m.cands, value: it.value, absent: it.absent };
+      return { spoken: it.spoken, studentId: m.id, cands: m.cands, ask: !!m.ask, value: it.value, absent: it.absent };
     })
   };
   openSheet('confirm');

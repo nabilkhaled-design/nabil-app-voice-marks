@@ -439,3 +439,10 @@ table.marks select.assign {
 .import-list li:last-child { border-bottom: 0; }
 .import-list .idx { color: var(--muted); font-size: .78rem; margin-inline-end: 6px; font-variant-numeric: tabular-nums; }
 .import-list .nm { font-weight: 600; }
+
+.parse-row .ask {
+  font-size: .86rem;
+  font-weight: 700;
+  color: var(--warn);
+  margin-bottom: 8px;
+}
