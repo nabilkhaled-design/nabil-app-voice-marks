@@ -847,7 +847,9 @@ function statsHtml(cls) {
   const st = stats(cls);
   if (!st.marked && !st.absent) return '<p class="muted small" style="margin:0">' + esc(t('statsNoMarks')) + '</p>';
   const weak = st.weakest.length
-    ? '<ol>' + st.weakest.map(function (w) { return '<li>' + esc(w.name) + ' — ' + w.mark + '</li>'; }).join('') + '</ol>'
+    ? '<ul class="weak-list">' + st.weakest.map(function (w, i) {
+        return '<li>' + (i + 1) + '. ' + esc(w.name) + ': ' + w.mark + '</li>';
+      }).join('') + '</ul>'
     : '<p class="muted small" style="margin:0">—</p>';
   return '<div class="stats">' +
     '<div class="stat"><div class="k">' + esc(t('average')) + '</div><div class="v">' + (st.avg == null ? '—' : st.avg) + '</div></div>' +
