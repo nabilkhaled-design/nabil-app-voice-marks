@@ -1,9 +1,9 @@
 /* Cache this version, including the same asset URLs used by index.html. */
-const CACHE = 'voice-marks-v6';
+const CACHE = 'voice-marks-v7';
 const ASSETS = [
   './index.html',
-  './app.css?v=6',
-  './app.js?v=6',
+  './app.css?v=7',
+  './app.js?v=7',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'

@@ -415,3 +415,27 @@ table.marks select.assign {
   width: 100%;
 }
 #roster-card textarea { min-height: 120px; }
+
+/* ---------- class list from a file ---------- */
+.file-btn {
+  width: 100%;
+  margin-top: 8px;
+  background: #fff;
+  border: 1px dashed var(--line);
+  color: var(--accent);
+  font-weight: 600;
+}
+.import-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 34vh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.import-list li { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.import-list li:last-child { border-bottom: 0; }
+.import-list .idx { color: var(--muted); font-size: .78rem; margin-inline-end: 6px; font-variant-numeric: tabular-nums; }
+.import-list .nm { font-weight: 600; }

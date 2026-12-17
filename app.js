@@ -79,6 +79,18 @@ const STR = {
   rowsCount: 'rows',
   rowOne: 'row',
   rowsSaved: 'rows saved',
+  fromFile: 'From a file (.xlsx or .csv)',
+  importTitle: 'Add names from a file',
+  namesFound: 'names found',
+  oneNameFound: 'name found',
+  noNamesFound: 'No names found in that file. Try another column or another file.',
+  columnLabel: 'Column',
+  columnWord: 'Column',
+  addThese: 'Add',
+  xlsOld: 'That is an old .xls file. Open it in Excel and save it as .xlsx or CSV, then pick the new file. You can also paste the names below.',
+  xlsxNoSupport: 'This browser cannot read .xlsx here. Save the file as CSV and pick that instead.',
+  badFile: 'That file could not be read. Try an .xlsx or a .csv file.',
+  fileEmpty: 'That file has no names in it.',
   rowSaved: 'row saved',
   copyBlocked: 'Your browser blocked the automatic copy. The text is below: long-press it, Select all, Copy.',
   shareNoApi: 'This browser has no share menu.',
@@ -419,6 +431,316 @@ function matchStudent(spoken, students) {
   const clear = top && top.score >= 70 && (!next || top.score - next.score >= 10);
   const best = clear ? top : null;
   return { id: best ? best.id : null, best: best, cands: cands };
+}
+
+/* =========================================================
+   Class list from a file (.xlsx, .csv), read in the browser
+   ========================================================= */
+const HEADER_WORDS = ['name', 'names', 'nom', 'noms', 'prenom', 'prenoms', 'pr\u00e9nom', 'pr\u00e9noms',
+  'student', 'students', 'pupil', 'pupils', 'eleve', 'eleves', '\u00e9l\u00e8ve', '\u00e9l\u00e8ves',
+  'id', 'no', 'num', 'number', 'numero', 'num\u00e9ro', 'index', 'ordre', 'mark', 'marks', 'note', 'notes',
+  'classe', 'class', 'level', 'niveau', 'list', 'liste', 'full', 'first', 'last', 'surname',
+  'complet', 'complete', 'الكامل', 'كامل',
+  '\u0627\u0633\u0645', '\u0627\u0644\u0627\u0633\u0645', '\u0627\u0644\u0623\u0633\u0645\u0627\u0621',
+  '\u0627\u0644\u062a\u0644\u0645\u064a\u0630', '\u0627\u0644\u062a\u0644\u0627\u0645\u064a\u0630',
+  '\u0627\u0644\u0645\u062a\u0639\u0644\u0645', '\u0627\u0644\u0645\u062a\u0639\u0644\u0645\u0648\u0646',
+  '\u0631\u0642\u0645', '\u0627\u0644\u0646\u0642\u0637\u0629', '\u0627\u0644\u0646\u0642\u0637',
+  '\u0627\u0644\u0642\u0633\u0645', '\u0627\u0644\u0645\u0633\u062a\u0648\u0649', '\u0645\u0644\u0627\u062d\u0638\u0629'];
+
+function readAsText(bytes) {
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream !== 'function') throw new Error('no-inflate');
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/* Minimal zip reader: enough for the XML parts of an .xlsx. */
+async function unzipXmlParts(buf) {
+  const bytes = new Uint8Array(buf);
+  const view = new DataView(buf);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('not-zip');
+  const count = view.getUint16(eocd + 10, true);
+  let off = view.getUint32(eocd + 16, true);
+  const parts = {};
+  for (let i = 0; i < count; i++) {
+    if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50) break;
+    const method = view.getUint16(off + 10, true);
+    const compSize = view.getUint32(off + 20, true);
+    const nameLen = view.getUint16(off + 28, true);
+    const extraLen = view.getUint16(off + 30, true);
+    const commentLen = view.getUint16(off + 32, true);
+    const localOff = view.getUint32(off + 42, true);
+    const name = readAsText(bytes.subarray(off + 46, off + 46 + nameLen));
+    off += 46 + nameLen + extraLen + commentLen;
+    if (!/^xl\/(worksheets\/sheet\d+\.xml|sharedStrings\.xml)$/.test(name)) continue;
+    const lNameLen = view.getUint16(localOff + 26, true);
+    const lExtraLen = view.getUint16(localOff + 28, true);
+    const start = localOff + 30 + lNameLen + lExtraLen;
+    const raw = bytes.subarray(start, start + compSize);
+    parts[name] = method === 0 ? raw : await inflateRaw(raw);
+  }
+  return parts;
+}
+
+function colIndexFromRef(ref) {
+  const m = /^([A-Z]+)/.exec(String(ref || '').toUpperCase());
+  if (!m) return 0;
+  let n = 0;
+  for (let i = 0; i < m[1].length; i++) n = n * 26 + (m[1].charCodeAt(i) - 64);
+  return n - 1;
+}
+
+function xmlDoc(text) {
+  return new DOMParser().parseFromString(text, 'application/xml');
+}
+
+function gridNormalise(rows) {
+  const out = [];
+  (rows || []).forEach(function (r) {
+    if (!r) return;
+    const row = [];
+    for (let i = 0; i < r.length; i++) row[i] = String(r[i] == null ? '' : r[i]);
+    out.push(row);
+  });
+  return out;
+}
+
+async function parseXlsxBuffer(buf) {
+  const parts = await unzipXmlParts(buf);
+  const shared = [];
+  if (parts['xl/sharedStrings.xml']) {
+    const sis = xmlDoc(readAsText(parts['xl/sharedStrings.xml'])).getElementsByTagName('si');
+    for (let i = 0; i < sis.length; i++) {
+      const ts = sis[i].getElementsByTagName('t');
+      let str = '';
+      for (let j = 0; j < ts.length; j++) str += ts[j].textContent;
+      shared.push(str);
+    }
+  }
+  const sheetName = Object.keys(parts).filter(function (n) { return n.indexOf('worksheets/') > 0; })
+    .sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); })[0];
+  if (!sheetName) throw new Error('no-sheet');
+  const doc = xmlDoc(readAsText(parts[sheetName]));
+  const rows = [];
+  const rowEls = doc.getElementsByTagName('row');
+  for (let i = 0; i < rowEls.length; i++) {
+    const rowEl = rowEls[i];
+    const rIdx = Number(rowEl.getAttribute('r') || (i + 1)) - 1;
+    const cells = [];
+    const cellEls = rowEl.getElementsByTagName('c');
+    for (let j = 0; j < cellEls.length; j++) {
+      const c = cellEls[j];
+      const ci = colIndexFromRef(c.getAttribute('r') || '');
+      const type = c.getAttribute('t');
+      let value = '';
+      if (type === 's') {
+        const vEl = c.getElementsByTagName('v')[0];
+        value = shared[Number(vEl ? vEl.textContent : -1)] || '';
+      } else if (type === 'inlineStr') {
+        const ts = c.getElementsByTagName('t');
+        for (let k = 0; k < ts.length; k++) value += ts[k].textContent;
+      } else {
+        const vEl = c.getElementsByTagName('v')[0];
+        value = vEl ? vEl.textContent : '';
+      }
+      cells[ci] = value;
+    }
+    rows[rIdx] = cells;
+  }
+  return gridNormalise(rows);
+}
+
+function parseCsvText(text) {
+  const src = String(text || '').replace(/^\uFEFF/, '');
+  const firstLine = src.split(/\r?\n/)[0] || '';
+  const counts = [
+    [',', (firstLine.match(/,/g) || []).length],
+    [';', (firstLine.match(/;/g) || []).length],
+    ['\t', (firstLine.match(/\t/g) || []).length]
+  ];
+  counts.sort(function (a, b) { return b[1] - a[1]; });
+  const delim = counts[0][1] ? counts[0][0] : ',';
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; } else quoted = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === delim) {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch !== '\r') {
+      field += ch;
+    }
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return gridNormalise(rows);
+}
+
+/* An .xls exported by many school systems is really an HTML table. */
+function parseHtmlTable(text) {
+  const doc = new DOMParser().parseFromString(text, 'text/html');
+  const table = doc.querySelector('table');
+  if (!table) throw new Error('no-table');
+  const rows = [];
+  const trs = table.querySelectorAll('tr');
+  for (let i = 0; i < trs.length; i++) {
+    const cells = [];
+    const tds = trs[i].querySelectorAll('td,th');
+    for (let j = 0; j < tds.length; j++) cells.push(tds[j].textContent);
+    rows.push(cells);
+  }
+  return gridNormalise(rows);
+}
+
+function nameLike(value) {
+  const s = String(value == null ? '' : value).trim();
+  if (!s || s.length > 70) return false;
+  if (!/[A-Za-z\u0600-\u06FF]/.test(s)) return false;
+  if (/^[\d\s.,:/+()\-]+$/.test(s)) return false;
+  const bare = s.replace(/\s/g, '');
+  const digits = (s.match(/\d/g) || []).length;
+  if (digits > bare.length * 0.4) return false;
+  return true;
+}
+
+function isHeaderCell(value) {
+  const words = String(value || '').toLowerCase().replace(/[._:\-()\[\]]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 5) return false;
+  return words.some(function (w) { return HEADER_WORDS.indexOf(w) >= 0; });
+}
+
+function columnCandidates(grid) {
+  const width = grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+  const cols = [];
+  for (let c = 0; c < width; c++) {
+    let filled = 0;
+    let names = 0;
+    const samples = [];
+    for (let r = 0; r < grid.length; r++) {
+      const v = String((grid[r] && grid[r][c]) || '').replace(/\s+/g, ' ').trim();
+      if (!v) continue;
+      filled++;
+      if (r === 0 && isHeaderCell(v)) continue;
+      if (!nameLike(v)) continue;
+      names++;
+      if (samples.length < 3) samples.push(v);
+    }
+    if (names) cols.push({ index: c, names: names, ratio: names / Math.max(1, filled), samples: samples });
+  }
+  cols.sort(function (a, b) { return b.names - a.names || b.ratio - a.ratio; });
+  if (cols.length > 1) {
+    // A single stray cell is not a name column once a real one exists.
+    return cols.filter(function (c, i) { return i === 0 || c.names >= 2; });
+  }
+  return cols;
+}
+
+function columnValues(grid, colIndex) {
+  const out = [];
+  for (let r = 0; r < grid.length; r++) {
+    const v = String((grid[r] && grid[r][colIndex]) || '').replace(/\s+/g, ' ').trim();
+    if (!v) continue;
+    if (r === 0 && isHeaderCell(v)) continue;
+    if (!nameLike(v)) continue;
+    out.push(v);
+  }
+  return out;
+}
+
+function pickFile() {
+  ui.sheetBefore = ui.sheet;
+  let el = document.getElementById('roster-file');
+  if (!el) {
+    el = document.createElement('input');
+    el.type = 'file';
+    el.id = 'roster-file';
+    el.accept = '.xlsx,.csv,.xls,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    el.style.display = 'none';
+    document.body.appendChild(el);
+    el.addEventListener('change', function () {
+      const file = el.files && el.files[0];
+      el.value = '';
+      if (file) handleRosterFile(file);
+    });
+  }
+  el.click();
+}
+
+async function handleRosterFile(file) {
+  const name = String(file.name || '');
+  const lower = name.toLowerCase();
+  try {
+    const buf = await file.arrayBuffer();
+    const head = new Uint8Array(buf.slice(0, 8));
+    const isOldExcel = head.length >= 4 && head[0] === 0xD0 && head[1] === 0xCF && head[2] === 0x11 && head[3] === 0xE0;
+    if (isOldExcel) { toast(t('xlsOld')); return; }
+    let grid;
+    if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
+      grid = parseCsvText(readAsText(new Uint8Array(buf)));
+    } else if (lower.endsWith('.xls')) {
+      const start = readAsText(new Uint8Array(buf).subarray(0, 200)).trim().toLowerCase();
+      grid = start.indexOf('<') === 0 ? parseHtmlTable(readAsText(new Uint8Array(buf))) : parseCsvText(readAsText(new Uint8Array(buf)));
+    } else {
+      grid = await parseXlsxBuffer(buf);
+    }
+    const cols = columnCandidates(grid);
+    if (!cols.length) { toast(t('fileEmpty')); return; }
+    ui.sheetData = { fileName: name, grid: grid, cols: cols, col: cols[0].index };
+    openSheet('import');
+  } catch (e) {
+    toast(e && e.message === 'no-inflate' ? t('xlsxNoSupport') : t('badFile'));
+  }
+}
+
+function importHtml() {
+  const d = ui.sheetData;
+  if (!d) return '';
+  const col = d.cols.filter(function (c) { return c.index === d.col; })[0] || d.cols[0];
+  const values = columnValues(d.grid, col.index);
+  const count = values.length;
+  const options = d.cols.map(function (c) {
+    return '<option value="' + c.index + '"' + (c.index === col.index ? ' selected' : '') + '>' +
+      esc(t('columnWord') + ' ' + colName(c.index + 1)) + ' — ' + esc(c.samples.join(', ')) + '</option>';
+  }).join('');
+  const preview = values.slice(0, 100).map(function (v, i) {
+    return '<li><span class="idx">' + (i + 1) + '</span> <span class="nm">' + esc(v) + '</span></li>';
+  }).join('');
+  return '<div class="sheet-inner">' +
+    '<div class="sheet-head"><h2 id="sheet-title">' + esc(t('importTitle')) + '</h2>' +
+      '<button class="btn-quiet" data-close-sheet>' + esc(t('close')) + '</button></div>' +
+    '<p class="muted small" style="margin:0 0 8px">' + esc(d.fileName) + '</p>' +
+    '<div class="notice ' + (count ? 'ok' : 'err') + '"><b>' + (count
+      ? count + ' ' + esc(t(count === 1 ? 'oneNameFound' : 'namesFound'))
+      : esc(t('noNamesFound'))) + '</b></div>' +
+    (d.cols.length > 1
+      ? '<label class="field"><span>' + esc(t('columnLabel')) + '</span><select data-import-col>' + options + '</select></label>'
+      : '') +
+    (count ? '<ol class="import-list">' + preview + '</ol>' : '') +
+    '<div class="footer-actions">' +
+      '<button data-cancel-sheet>' + esc(t('cancel')) + '</button>' +
+      '<button class="btn-primary" data-import-add' + (count ? '' : ' disabled') + '>' +
+        esc(t('addThese')) + ' ' + count + '</button>' +
+    '</div>' +
+    '</div>';
 }
 
 /* =========================================================
@@ -926,6 +1248,7 @@ function renderClass() {
         '<button class="btn-primary" data-add-names style="flex:1">' + esc(t('addNamesShort')) + '</button>' +
         '<button data-dictate-names style="flex:1">' + esc(t('dictateNames')) + '</button>' +
       '</div>' +
+      '<button class="file-btn" data-pick-file>' + esc(t('fromFile')) + '</button>' +
     '</div>' +
 
     '<div class="card" id="voice-card">' +
@@ -1004,6 +1327,7 @@ function renderSheet() {
   if (ui.sheet === 'confirm') sh.innerHTML = confirmHtml();
   else if (ui.sheet === 'names') sh.innerHTML = namesHtml();
   else if (ui.sheet === 'export') sh.innerHTML = exportHtml();
+  else if (ui.sheet === 'import') sh.innerHTML = importHtml();
   else sh.innerHTML = '';
   sh.scrollTop = 0;
 }
@@ -1083,6 +1407,7 @@ function namesHtml() {
       '<button class="btn-primary" data-add-names style="flex:1">' + esc(t('addNames')) + '</button>' +
       '<button data-dictate-names style="flex:1">' + esc(t('dictateNames')) + '</button>' +
     '</div>' +
+    '<button class="file-btn" data-pick-file>' + esc(t('fromFile')) + '</button>' +
     '<div class="card" style="margin-top:14px">' +
       '<div class="row" style="gap:8px"><input id="one-name" type="text" placeholder="' + esc(t('oneName')) + '">' +
       '<button data-add-one>' + esc(t('addOne')) + '</button></div>' +
@@ -1236,6 +1561,7 @@ function exportHtml() {
         '<button class="btn-primary" data-add-names style="flex:1">' + esc(t('addNamesShort')) + '</button>' +
         '<button data-dictate-names style="flex:1">' + esc(t('dictateNames')) + '</button>' +
       '</div>' +
+      '<button class="file-btn" data-pick-file>' + esc(t('fromFile')) + '</button>' +
       '</div>';
   }
   const rows = sheetRows(exportScope);
@@ -1321,29 +1647,41 @@ function addClass() {
   window.scrollTo(0, 0);
 }
 
-function addNamesFromText(text) {
+/* Adds names in the order given, skipping ones already in the class. */
+function addStudentNames(names) {
   const cls = activeClass();
   if (!cls) return 0;
   const seen = {};
   cls.students.forEach(function (s) { seen[normBase(s.name)] = true; });
   let added = 0;
-  String(text || '')
-    .replace(/\s+\u0648\s+/g, '\n')
-    .split(/[\r\n,;\u060C\u061B\t]+/)
-    .forEach(function (line) {
-      const raw = String(line || '').replace(/^\s*\d+\s*[.)\-\u2013]\s*/, '');
-      const cells = raw.split(/\t/).map(function (c) { return c.trim(); }).filter(Boolean);
-      const name = (cells[0] || raw).replace(/\s+/g, ' ').trim();
-      if (!name) return;
-      if (/^[\d\s.,]+$/.test(name)) return;
-      const key = normBase(name);
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      cls.students.push({ id: uid(), name: name, mark: null });
-      added++;
-    });
+  (names || []).forEach(function (raw) {
+    const name = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if (!name) return;
+    if (/^[\d\s.,]+$/.test(name)) return;
+    const key = normBase(name);
+    if (!key || seen[key]) return;
+    seen[key] = true;
+    cls.students.push({ id: uid(), name: name, mark: null });
+    added++;
+  });
   if (added) save();
   return added;
+}
+
+function splitRosterText(text) {
+  return String(text || '')
+    .replace(/\s+\u0648\s+/g, '\n')
+    .split(/[\r\n,;\u060C\u061B\t]+/)
+    .map(function (line) {
+      const raw = String(line || '').replace(/^\s*\d+\s*[.)\-\u2013]\s*/, '');
+      const cells = raw.split(/\t/).map(function (c) { return c.trim(); }).filter(Boolean);
+      return (cells[0] || raw).replace(/\s+/g, ' ').trim();
+    })
+    .filter(Boolean);
+}
+
+function addNamesFromText(text) {
+  return addStudentNames(splitRosterText(text));
 }
 
 function assignLoose(select) {
@@ -1585,6 +1923,26 @@ document.addEventListener('click', function (e) {
     return;
   }
   if (el.hasAttribute('data-dictate-names')) { startMic('names'); return; }
+  if (el.hasAttribute('data-pick-file')) { pickFile(); return; }
+  if (el.hasAttribute('data-import-add')) {
+    const d = ui.sheetData;
+    if (!d) return;
+    const col = d.cols.filter(function (c) { return c.index === d.col; })[0] || d.cols[0];
+    const values = columnValues(d.grid, col.index);
+    const from = ui.sheetBefore;
+    const n = addStudentNames(values);
+    ui.sheetData = null;
+    ui.sheetBefore = null;
+    if (from === 'export' && cls) {
+      prepareExports(cls);
+      openSheet('export');
+    } else {
+      closeSheet();
+    }
+    render();
+    toast(n ? n + ' ' + t('studentsCount') : t('noStudents'));
+    return;
+  }
   if (el.hasAttribute('data-pick')) {
     if (!ui.sheetData) return;
     const i = Number(el.getAttribute('data-pick'));
@@ -1700,6 +2058,12 @@ document.addEventListener('input', function (e) {
 });
 
 document.addEventListener('change', function (e) {
+  const importCol = e.target.closest('[data-import-col]');
+  if (importCol && ui.sheetData && ui.sheet === 'import') {
+    ui.sheetData.col = Number(importCol.value);
+    renderSheet();
+    return;
+  }
   const assignSel = e.target.closest('[data-assign]');
   if (assignSel) { assignLoose(assignSel); return; }
   const sel = e.target.closest('[data-row-name]');
