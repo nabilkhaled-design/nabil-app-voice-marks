@@ -1,26 +1,11 @@
-# علامات بالصوت — Voice marks
+# Voice marks
 
-تطبيق ويب للهاتف: تُدخل علامات التلاميذ بالصوت، فتُملأ في جدول، ثم تُصدَّر إلى ملف Excel حقيقي (.xlsx) أو CSV.
+Enter student marks by voice or by hand and export them to Excel or CSV. The app is in English, with an adjustable speech language for dictation.
 
-## ما يفعله
+- Add a class and paste its student list, one name per line. Lists and marks are stored in the browser on this device.
+- Choose the speech language, tap the microphone, then say each student's name and mark. Arabic words and digits, including غائب for absent, are supported. Check the result before saving.
+- Tap a grade or the absence button to correct it. Marks can be out of 10 or 20.
+- Open **Export**, then **Download Excel** for a workbook with one sheet per class, or **Download CSV** for a plain-text table. Share buttons appear for file formats the browser can share. A browser download is requested, not confirmed, until you find it in Downloads. If the installed app does not download a file, try the same page in a regular Chrome tab.
+- After the first load, manual entry and exports work offline. Voice recognition may require a connection. The browser's speech service receives audio to turn it into text, so test using made-up names and marks.
 
-- **الأقسام:** كل قسم له قائمة أسماء خاصة. الصق القائمة (اسم في كل سطر) أو أضفها واحداً واحداً. البيانات محفوظة على الجهاز.
-- **الإدخال بالصوت:** اضغط الميكروفون وقل: «أحمد ثمانية، سلمى خمسة، يوسف غائب». يفهم العربية والدارجة والفرنسية والإنجليزية، والأرقام المكتوبة والمنطوقة، وكلمة غائب/absent.
-- **التأكيد قبل الحفظ:** يعرض ما فهمه في صفوف قابلة للتعديل (اختيار الاسم، تصحيح العلامة، غائب) قبل أي حفظ.
-- **الجدول:** الاسم والعلامة وخانة غائب. اضغط أي خانة لتصحيحها. السلّم من 10 أو من 20.
-- **الإحصاء الفوري:** المعدل، عدد الناجحين، الأضعف ثلاثة.
-- **التصدير:** ملف .xlsx (ورقة لكل قسم) وملف CSV بترميز BOM يفتح عربياً في Excel. اسم الملف يحمل القسم والتاريخ.
-- **بدون اتصال:** بعد أول تحميل يعمل التطبيق بدون إنترنت (Service Worker).
-
-## ملاحظة عن الصوت
-
-التعرف على الصوت يستعمل محرّك المتصفح نفسه (Web Speech API في Chrome على أندرويد)، بدون مفتاح API وبدون خدمة مدفوعة. محرّك Chrome يحتاج اتصالاً بالإنترنت للتعرف على الكلام؛ الجدول والإدخال اليدوي والتصدير تعمل بدون اتصال. إن لم يكن التعرف على الصوت متاحاً، يخبرك التطبيق بذلك بوضوح ويكمل العمل يدوياً.
-
-## التشغيل محلياً
-
-```bash
-python3 -m http.server 8000
-# ثم افتح http://localhost:8000
-```
-
-الملفات: `index.html`، `app.css`، `app.js`، `sw.js`، `manifest.webmanifest`، الأيقونات. لا مكتبات خارجية، ولا خادم، ولا تتبّع.
+To run locally, use `python3 -m http.server 8000` and open `http://localhost:8000`. No export server or external libraries are used.

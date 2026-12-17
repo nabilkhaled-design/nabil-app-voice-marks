@@ -52,7 +52,6 @@ p { margin: 0 0 10px; }
   flex-wrap: wrap;
 }
 #topbar .brand { font-weight: 700; font-size: 1.1rem; margin-inline-end: auto; }
-#topbar .langs { display: flex; gap: 6px; }
 
 .chip {
   border: 1px solid rgba(255,255,255,.55);
@@ -308,3 +307,11 @@ details > summary {
   font-weight: 600;
 }
 details[open] > summary { margin-bottom: 4px; }
+
+/* ---------- export ---------- */
+.export-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.export-actions > * { font-size: .9rem; padding: 8px 6px; text-align: center; }
+.export-actions a { display: grid; place-items: center; text-decoration: none; }
+.export-status { overflow-wrap: anywhere; }
+.export-status:empty { display: none; }
+.export-status.info { background: var(--card); color: var(--ink); border-color: var(--line); }

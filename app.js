@@ -1,244 +1,89 @@
 'use strict';
 
 /* =========================================================
-   علامات بالصوت — Voice marks
+   Voice marks
    Marks entered by voice, kept on the device, exported to
    .xlsx and .csv. No server, no API key.
    ========================================================= */
 
 /* ---------------- text ---------------- */
 const STR = {
-  ar: {
-    appName: 'علامات بالصوت',
-    classes: 'الأقسام',
-    newClass: 'قسم جديد',
-    className: 'اسم القسم',
-    addClass: 'أضف القسم',
-    noClasses: 'لا يوجد قسم بعد. أضف قسماً من الأسفل.',
-    studentsCount: 'تلميذ',
-    back: 'رجوع',
-    namesTitle: 'أسماء التلاميذ',
-    namesHint: 'الصق قائمة الأسماء، اسم في كل سطر. أو أضفها واحداً واحداً.',
-    addNames: 'أضف الأسماء',
-    addOne: 'أضف',
-    oneName: 'اسم واحد',
-    currentList: 'القائمة الحالية',
-    noStudents: 'لا توجد أسماء بعد.',
-    voiceTitle: 'إدخال بالصوت',
-    tapToSpeak: 'اضغط على الميكروفون وقل الأسماء والعلامات',
-    listening: 'أسمعك…',
-    stop: 'إيقاف',
-    speechLang: 'لغة الكلام',
-    manualTitle: 'الإدخال اليدوي',
-    manualHint: 'اكتب ما كنت ستقوله، مثال: أحمد 8، سلمى 5، غائب، يوسف 4',
-    parse: 'حلّل النص',
-    confirmTitle: 'تأكد قبل الحفظ',
-    confirm: 'تأكيد الحفظ',
-    cancel: 'إلغاء',
-    close: 'إغلاق',
-    nameCol: 'الاسم',
-    markCol: 'العلامة',
-    absentCol: 'غائب',
-    unknown: '— غير معروف —',
-    undo: 'تراجع',
-    exportBtn: 'تصدير',
-    exportTitle: 'تصدير',
-    excelBtn: 'Excel (.xlsx)',
-    csvBtn: 'CSV',
-    thisClass: 'هذا القسم',
-    allClasses: 'كل الأقسام',
-    average: 'المعدل',
-    passed: 'ناجح',
-    weakest: 'الأضعف',
-    scale: 'السلّم',
-    outOf: 'من',
-    sessionDate: 'تاريخ الحصة',
-    speechUnsupported: 'التعرف على الصوت غير متاح في هذا المتصفح. الإدخال اليدوي والجدول يعملان عادةً؛ جرّب Chrome على أندرويد.',
-    speechDenied: 'المتصفح لم يسمح بالميكروفون. اسمح بالوصول من إعدادات الموقع، أو استعمل الإدخال اليدوي.',
-    speechNetwork: 'التعرف على الصوت في Chrome يحتاج اتصالاً بالإنترنت. الإدخال اليدوي والجدول يعملان بدون اتصال.',
-    speechLangErr: 'لغة الكلام غير مدعومة على هذا الجهاز. جرّب لغة أخرى من الأزرار أعلاه.',
-    speechGeneric: 'توقف التعرف على الصوت. جرّب مرة أخرى أو استعمل الإدخال اليدوي.',
-    applied: 'صفوف محفوظة',
-    nothingToApply: 'لا يوجد صف صالح للحفظ.',
-    rowsIncomplete: 'أكمل الصفوف المعلّمة أو احذفها أولاً.',
-    undoDone: 'تم التراجع عن آخر إدخال.',
-    undoEmpty: 'لا شيء للتراجع عنه.',
-    deleteClass: 'حذف القسم',
-    deleteClassConfirm: 'حذف هذا القسم وكل علاماته؟',
-    clearMarks: 'مسح العلامات',
-    clearMarksConfirm: 'مسح كل علامات هذا القسم؟',
-    statsNoMarks: 'لا توجد علامات بعد',
-    markTooBig: 'العلامة أكبر من',
-    switchTo20: 'بدّل السلّم إلى 20',
-    useScale20: 'يوجد صف بعلامة أكبر من 10. إن كنت تقصد السلّم من 20:',
-    savedNote: 'البيانات محفوظة على هذا الجهاز فقط.',
-    exportEmpty: 'أضف تلاميذ قبل التصدير.',
-    exportDone: 'تم إنشاء الملف',
-    rowDelete: 'حذف الصف',
-    spokenWas: 'ما سُمع',
-    absentShort: 'غ',
-    classLabel: 'القسم',
-    dateLabel: 'التاريخ',
-    total: 'المجموع',
-    hintSay: 'قل: الاسم ثم العلامة.',
-    onlineOffline: 'يعمل بدون اتصال بعد أول تحميل.',
-    speechReady: 'التعرف على الصوت متاح في هذا المتصفح.',
-    speechOff: 'التعرف على الصوت غير متاح'
-  },
-  fr: {
-    appName: 'Notes par la voix',
-    classes: 'Classes',
-    newClass: 'Nouvelle classe',
-    className: 'Nom de la classe',
-    addClass: 'Ajouter la classe',
-    noClasses: "Aucune classe. Ajoutez-en une ci-dessous.",
-    studentsCount: 'élèves',
-    back: 'Retour',
-    namesTitle: 'Liste des élèves',
-    namesHint: 'Collez la liste, un nom par ligne. Ou ajoutez-les un par un.',
-    addNames: 'Ajouter les noms',
-    addOne: 'Ajouter',
-    oneName: 'Un nom',
-    currentList: 'Liste actuelle',
-    noStudents: 'Aucun nom pour le moment.',
-    voiceTitle: 'Saisie par la voix',
-    tapToSpeak: 'Appuyez sur le micro et dites les noms et les notes',
-    listening: "Je t'écoute…",
-    stop: 'Arrêter',
-    speechLang: 'Langue parlée',
-    manualTitle: 'Saisie manuelle',
-    manualHint: 'Écrivez ce que vous auriez dit, exemple : Ahmed 8, Salma 5, absent, Youssef 4',
-    parse: 'Analyser le texte',
-    confirmTitle: 'Vérifiez avant de valider',
-    confirm: 'Valider',
-    cancel: 'Annuler',
-    close: 'Fermer',
-    nameCol: 'Nom',
-    markCol: 'Note',
-    absentCol: 'Absent',
-    unknown: '— inconnu —',
-    undo: 'Annuler',
-    exportBtn: 'Exporter',
-    exportTitle: 'Exporter',
-    excelBtn: 'Excel (.xlsx)',
-    csvBtn: 'CSV',
-    thisClass: 'Cette classe',
-    allClasses: 'Toutes les classes',
-    average: 'Moyenne',
-    passed: 'Réussite',
-    weakest: 'Les plus faibles',
-    scale: 'Barème',
-    outOf: 'sur',
-    sessionDate: 'Date de la séance',
-    speechUnsupported: "La reconnaissance vocale n'est pas disponible dans ce navigateur. La saisie manuelle et le tableau fonctionnent ; essayez Chrome sur Android.",
-    speechDenied: "Le navigateur a refusé le micro. Autorisez-le dans les réglages du site, ou utilisez la saisie manuelle.",
-    speechNetwork: "La reconnaissance vocale de Chrome a besoin d'Internet. La saisie manuelle et le tableau marchent hors ligne.",
-    speechLangErr: "Langue non prise en charge sur cet appareil. Essayez une autre langue ci-dessus.",
-    speechGeneric: "La reconnaissance vocale s'est arrêtée. Réessayez ou utilisez la saisie manuelle.",
-    applied: 'lignes enregistrées',
-    nothingToApply: 'Aucune ligne valide à enregistrer.',
-    rowsIncomplete: "Complétez les lignes signalées ou supprimez-les d'abord.",
-    undoDone: 'Dernière saisie annulée.',
-    undoEmpty: 'Rien à annuler.',
-    deleteClass: 'Supprimer la classe',
-    deleteClassConfirm: 'Supprimer cette classe et toutes ses notes ?',
-    clearMarks: 'Effacer les notes',
-    clearMarksConfirm: 'Effacer toutes les notes de cette classe ?',
-    statsNoMarks: 'Pas encore de notes',
-    markTooBig: 'Note supérieure à',
-    switchTo20: 'Passer le barème à 20',
-    useScale20: 'Une note dépasse 10. Si le barème est sur 20 :',
-    savedNote: 'Les données restent sur cet appareil.',
-    exportEmpty: 'Ajoutez des élèves avant d\'exporter.',
-    exportDone: 'Fichier créé',
-    rowDelete: 'Supprimer la ligne',
-    spokenWas: 'Entendu',
-    absentShort: 'A',
-    classLabel: 'Classe',
-    dateLabel: 'Date',
-    total: 'Total',
-    hintSay: 'Dites : le nom puis la note.',
-    onlineOffline: 'Fonctionne hors ligne après le premier chargement.',
-    speechReady: 'La reconnaissance vocale est disponible.',
-    speechOff: 'Reconnaissance vocale indisponible'
-  },
-  en: {
-    appName: 'Voice marks',
-    classes: 'Classes',
-    newClass: 'New class',
-    className: 'Class name',
-    addClass: 'Add class',
-    noClasses: 'No class yet. Add one below.',
-    studentsCount: 'students',
-    back: 'Back',
-    namesTitle: 'Student list',
-    namesHint: 'Paste the list, one name per line. Or add them one by one.',
-    addNames: 'Add names',
-    addOne: 'Add',
-    oneName: 'One name',
-    currentList: 'Current list',
-    noStudents: 'No names yet.',
-    voiceTitle: 'Voice entry',
-    tapToSpeak: 'Tap the microphone and say the names and marks',
-    listening: 'Listening…',
-    stop: 'Stop',
-    speechLang: 'Speech language',
-    manualTitle: 'Manual entry',
-    manualHint: 'Type what you would have said, e.g. Ahmed 8, Salma 5, absent, Youssef 4',
-    parse: 'Parse text',
-    confirmTitle: 'Check before saving',
-    confirm: 'Save',
-    cancel: 'Cancel',
-    close: 'Close',
-    nameCol: 'Name',
-    markCol: 'Mark',
-    absentCol: 'Absent',
-    unknown: '— unknown —',
-    undo: 'Undo',
-    exportBtn: 'Export',
-    exportTitle: 'Export',
-    excelBtn: 'Excel (.xlsx)',
-    csvBtn: 'CSV',
-    thisClass: 'This class',
-    allClasses: 'All classes',
-    average: 'Average',
-    passed: 'Passed',
-    weakest: 'Weakest',
-    scale: 'Scale',
-    outOf: 'of',
-    sessionDate: 'Session date',
-    speechUnsupported: 'Speech recognition is not available in this browser. Manual entry and the table still work; try Chrome on Android.',
-    speechDenied: 'The browser refused the microphone. Allow it in the site settings, or use manual entry.',
-    speechNetwork: "Chrome's speech recognition needs a connection. Manual entry and the table work offline.",
-    speechLangErr: 'That speech language is not supported on this device. Try another one above.',
-    speechGeneric: 'Speech recognition stopped. Try again or use manual entry.',
-    applied: 'rows saved',
-    nothingToApply: 'No valid row to save.',
-    rowsIncomplete: 'Complete the flagged rows or delete them first.',
-    undoDone: 'Last entry undone.',
-    undoEmpty: 'Nothing to undo.',
-    deleteClass: 'Delete class',
-    deleteClassConfirm: 'Delete this class and all its marks?',
-    clearMarks: 'Clear marks',
-    clearMarksConfirm: 'Clear every mark in this class?',
-    statsNoMarks: 'No marks yet',
-    markTooBig: 'Mark above',
-    switchTo20: 'Switch the scale to 20',
-    useScale20: 'A mark is above 10. If you meant the scale of 20:',
-    savedNote: 'Data stays on this device only.',
-    exportEmpty: 'Add students before exporting.',
-    exportDone: 'File created',
-    rowDelete: 'Delete row',
-    spokenWas: 'Heard',
-    absentShort: 'A',
-    classLabel: 'Class',
-    dateLabel: 'Date',
-    total: 'Total',
-    hintSay: 'Say: the name, then the mark.',
-    onlineOffline: 'Works offline after the first load.',
-    speechReady: 'Speech recognition is available.',
-    speechOff: 'Speech recognition unavailable'
-  }
+  appName: 'Voice marks',
+  classes: 'Classes',
+  newClass: 'New class',
+  className: 'Class name',
+  addClass: 'Add class',
+  noClasses: 'No class yet. Add one below.',
+  studentsCount: 'students',
+  studentCount: 'student',
+  back: 'Back',
+  namesTitle: 'Student list',
+  namesHint: 'Paste the list, one name per line. Or add them one by one.',
+  addNames: 'Add names',
+  addOne: 'Add',
+  oneName: 'One name',
+  currentList: 'Current list',
+  noStudents: 'No names yet.',
+  voiceTitle: 'Voice entry',
+  tapToSpeak: 'Tap the microphone and say the names and marks',
+  listening: 'Listening…',
+  stop: 'Stop',
+  speechLang: 'Speech language',
+  manualTitle: 'Manual entry',
+  manualHint: 'Type what you would have said, e.g. Ahmed 8, Salma 5, absent, Youssef 4',
+  parse: 'Parse text',
+  confirmTitle: 'Check before saving',
+  confirm: 'Save',
+  cancel: 'Cancel',
+  close: 'Close',
+  nameCol: 'Name',
+  markCol: 'Mark',
+  absentCol: 'Absent',
+  unknown: '— unknown —',
+  undo: 'Undo',
+  exportBtn: 'Export',
+  exportTitle: 'Export',
+  excelBtn: 'Excel (.xlsx)',
+  csvBtn: 'CSV',
+  thisClass: 'This class',
+  allClasses: 'All classes',
+  average: 'Average',
+  passed: 'Passed',
+  weakest: 'Weakest',
+  scale: 'Scale',
+  outOf: 'of',
+  sessionDate: 'Session date',
+  speechUnsupported: 'Speech recognition is not available in this browser. Manual entry and the table still work; try Chrome on Android.',
+  speechDenied: 'The browser refused the microphone. Allow it in the site settings, or use manual entry.',
+  speechNetwork: "Chrome's speech recognition needs a connection. Manual entry and the table work offline.",
+  speechLangErr: 'That speech language is not supported on this device. Try another one above.',
+  speechGeneric: 'Speech recognition stopped. Try again or use manual entry.',
+  applied: 'rows saved',
+  nothingToApply: 'No valid row to save.',
+  rowsIncomplete: 'Complete the flagged rows or delete them first.',
+  undoDone: 'Last entry undone.',
+  undoEmpty: 'Nothing to undo.',
+  deleteClass: 'Delete class',
+  deleteClassConfirm: 'Delete this class and all its marks?',
+  clearMarks: 'Clear marks',
+  clearMarksConfirm: 'Clear every mark in this class?',
+  statsNoMarks: 'No marks yet',
+  markTooBig: 'Mark above',
+  switchTo20: 'Switch the scale to 20',
+  useScale20: 'A mark is above 10. If you meant the scale of 20:',
+  savedNote: 'Class lists and marks are stored on this device.',
+  micPrivacy: 'Lists and marks stay on this phone. Your browser sends audio to its speech service to turn it into text. Test with made-up names and marks.',
+  exportEmpty: 'Add students before exporting.',
+  rowDelete: 'Delete row',
+  spokenWas: 'Heard',
+  absentShort: 'A',
+  classLabel: 'Class',
+  dateLabel: 'Date',
+  total: 'Total',
+  hintSay: 'Say: the name, then the mark.',
+  onlineOffline: 'Works offline after the first load.',
+  speechReady: 'Speech recognition is available.',
+  speechOff: 'Speech recognition unavailable'
 };
 
 /* ---------------- storage ---------------- */
@@ -251,10 +96,7 @@ let ui = { view: 'classes', classId: null, sheet: null, sheetData: null };
 const history = [];
 
 function t(key) {
-  const lang = STR[state && state.lang] || STR.ar;
-  if (lang[key] != null) return lang[key];
-  if (STR.ar[key] != null) return STR.ar[key];
-  return key;
+  return STR[key] == null ? key : STR[key];
 }
 
 function uid() {
@@ -270,9 +112,9 @@ function todayStr() {
 function loadState() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { s = null; }
-  if (!s || typeof s !== 'object') s = { version: 1, lang: 'ar', speechLang: 'ar-MA', classes: [] };
+  if (!s || typeof s !== 'object') s = { version: 1, speechLang: 'ar-MA', classes: [] };
   s.version = 1;
-  s.lang = ['ar', 'fr', 'en'].indexOf(s.lang) >= 0 ? s.lang : 'ar';
+  delete s.lang;
   s.speechLang = s.speechLang || 'ar-MA';
   s.classes = Array.isArray(s.classes) ? s.classes : [];
   s.classes.forEach(function (c) {
@@ -296,7 +138,7 @@ function save() {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
   } catch (e) {
-    toast('⚠');
+    toast('Could not save changes on this device.');
   }
 }
 
@@ -581,6 +423,7 @@ function zipStore(files) {
 
 function xmlEsc(s) {
   return String(s == null ? '' : s)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/\r/g, '');
 }
@@ -623,9 +466,9 @@ function sheetXml(grid) {
 
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<sheetViews><sheetView rightToLeft="1" workbookViewId="0">' +
-    '<pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/>' +
-    '<selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>' +
+    '<sheetViews><sheetView workbookViewId="0">' +
+    '<pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/>' +
+    '<selection pane="bottomLeft" activeCell="A6" sqref="A6"/></sheetView></sheetViews>' +
     '<sheetFormatPr defaultRowHeight="18"/>' +
     '<cols><col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="32" customWidth="1"/>' +
     '<col min="3" max="3" width="10" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/></cols>' +
@@ -655,18 +498,24 @@ function classGrid(cls) {
 }
 
 function safeSheetName(name, index, used) {
-  let base = String(name || '').replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!base) base = 'Sheet' + (index + 1);
-  if (base.length > 28) base = base.slice(0, 28);
+  function trimName(s, length) {
+    // Excel allows 31 UTF-16 code units and forbids apostrophes at the edges.
+    return s.slice(0, length).replace(/[\uD800-\uDBFF]$/, '').trim().replace(/^'+|'+$/g, '').trim();
+  }
+  let base = trimName(String(name || '').replace(/[\\/?*\[\]:\x00-\x1F]/g, ' '), 31);
+  if (!base || base.toLowerCase() === 'history') base = 'Sheet' + (index + 1);
   let name2 = base;
   let k = 2;
-  while (used[name2.toLowerCase()]) { name2 = base + ' ' + k; k++; }
+  while (used[name2.toLowerCase()]) {
+    const suffix = ' ' + k++;
+    name2 = trimName(base, 31 - suffix.length) + suffix;
+  }
   used[name2.toLowerCase()] = true;
   return name2;
 }
 
 function buildXlsx(classes) {
-  const used = {};
+  const used = Object.create(null);
   const sheets = classes.map(function (cls, i) {
     return { name: safeSheetName(cls.name, i, used), xml: sheetXml(classGrid(cls)) };
   });
@@ -723,13 +572,14 @@ function csvText(classes) {
     const s = String(v == null ? '' : v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
+  const text = function (s) { return /^[\t\r\n ]*[=+@-]/.test(s) ? "'" + s : s; };
   const lines = [];
   lines.push([t('classLabel'), t('dateLabel'), '#', t('nameCol'), t('markCol'), t('absentCol')].map(q).join(','));
   classes.forEach(function (cls) {
     cls.students.forEach(function (s, i) {
       const absent = s.mark === ABSENT;
       lines.push([
-        q(cls.name), q(cls.sessionDate), q(i + 1), q(s.name),
+        q(text(cls.name)), q(cls.sessionDate), q(i + 1), q(text(s.name)),
         q(absent || s.mark == null ? '' : s.mark),
         q(absent ? t('absentCol') : '')
       ].join(','));
@@ -746,35 +596,102 @@ function safeFile(s) {
     .slice(0, 60) || 'marks';
 }
 
-function download(filename, blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.rel = 'noopener';
-  document.body.appendChild(a);
-  a.click();
-  window.setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 8000);
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+let exportFiles = {};
+let exportProblems = [];
+let savePickerFailed = false;
+
+function resetExports() {
+  const previous = Object.values(exportFiles);
+  exportFiles = {};
+  exportProblems = [];
+  // Keep Blob URLs alive after dismissal so Chrome can finish reading the file.
+  if (previous.length) setTimeout(function () {
+    previous.forEach(function (item) {
+      if (item.url.indexOf('blob:') === 0) URL.revokeObjectURL(item.url);
+    });
+  }, 60000);
 }
 
-function exportXlsx(classes, label) {
-  if (!classes.length || !classes.some(function (c) { return c.students.length; })) {
-    toast(t('exportEmpty'));
-    return;
-  }
-  const name = 'marks-' + safeFile(label) + '-' + todayStr() + '.xlsx';
-  download(name, buildXlsx(classes));
-  toast(t('exportDone') + ': ' + name);
+function prepareExports(cls) {
+  resetExports();
+  if (!cls) return;
+  [['one', [cls], cls.name], ['all', state.classes, 'all-classes']].forEach(function (batch) {
+    if (!batch[1].some(function (c) { return c.students.length; })) return;
+    ['xlsx', 'csv'].forEach(function (format) {
+      const type = format === 'xlsx' ? XLSX_TYPE : 'text/csv';
+      const name = 'marks-' + safeFile(batch[2]) + '-' + todayStr() + '.' + format;
+      const key = batch[0] + '-' + format;
+      try {
+        const contents = format === 'csv' ? csvText(batch[1]) : null;
+        const blob = format === 'xlsx' ? buildXlsx(batch[1]) : new Blob([contents], { type: type + ';charset=utf-8' });
+        let url = '';
+        if ('download' in document.createElement('a')) {
+          try { url = URL.createObjectURL(blob); }
+          catch (e) { if (contents !== null) url = 'data:text/csv;charset=utf-8,' + encodeURIComponent(contents); }
+        }
+        let file = null;
+        if (typeof File === 'function' && navigator.share && navigator.canShare) {
+          try {
+            const candidate = new File([blob], name, { type: type });
+            if (navigator.canShare({ files: [candidate] })) file = candidate;
+          } catch (e) { /* Sharing is optional; the download link can still work. */ }
+        }
+        exportFiles[key] = { url: url, name: name, file: file, blob: blob, format: format };
+      } catch (e) {
+        exportProblems.push(format === 'xlsx' ? 'Excel' : 'CSV');
+      }
+    });
+  });
 }
 
-function exportCsv(classes, label) {
-  if (!classes.length || !classes.some(function (c) { return c.students.length; })) {
-    toast(t('exportEmpty'));
-    return;
+function androidStandalone() {
+  return /Android/i.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches;
+}
+
+function setExportStatus(msg, kind, retry, status) {
+  status = status || document.getElementById('export-status');
+  if (!status || !status.isConnected) return;
+  status.className = 'export-status notice ' + (kind || '');
+  status.innerHTML = '<div>' + esc(msg) + '</div>' +
+    (retry ? '<button class="btn-quiet" data-export-retry>Retry</button>' : '');
+  status.scrollIntoView({ block: 'nearest' });
+}
+
+async function chooseSave(item, status) {
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: item.name,
+      types: [{ description: 'Excel workbook', accept: { [XLSX_TYPE]: ['.xlsx'] } }]
+    });
+    const writer = await handle.createWritable();
+    try {
+      await writer.write(item.blob);
+      await writer.close();
+    } catch (e) {
+      try { await writer.abort(); } catch (_) { /* Write may already be closed. */ }
+      throw e;
+    }
+    setExportStatus('Saved ' + handle.name + '.', 'ok', false, status);
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      setExportStatus('Save canceled. Tap Download Excel to try again.', '', false, status);
+    } else {
+      savePickerFailed = true;
+      setExportStatus('Could not save Excel. Tap Download Excel again to use your browser download, or try CSV.', 'err', true, status);
+    }
   }
-  const name = 'marks-' + safeFile(label) + '-' + todayStr() + '.csv';
-  download(name, new Blob([csvText(classes)], { type: 'text/csv;charset=utf-8' }));
-  toast(t('exportDone') + ': ' + name);
+}
+
+async function shareExport(item) {
+  const status = document.getElementById('export-status');
+  try {
+    await navigator.share({ files: [item.file] });
+    setExportStatus('Sent to the share menu: ' + item.name + '.', 'ok', false, status);
+  } catch (e) {
+    setExportStatus(e.name === 'AbortError' ? 'Share canceled or no app was available. Try sharing again or download the file.' :
+      'Could not share the file. Try again or download it instead.', e.name === 'AbortError' ? '' : 'err', false, status);
+  }
 }
 
 /* ---------------- stats ---------------- */
@@ -809,15 +726,10 @@ function micSvg() {
 
 function renderTopbar() {
   const bar = document.getElementById('topbar');
-  const langs = [['ar', 'العربية'], ['fr', 'Français'], ['en', 'English']].map(function (l) {
-    return '<button class="chip" data-lang="' + l[0] + '" aria-pressed="' + (state.lang === l[0]) + '">' + l[1] + '</button>';
-  }).join('');
-  bar.innerHTML = '<span class="brand">' + esc(t('appName')) + '</span><div class="langs">' + langs + '</div>';
+  bar.innerHTML = '<span class="brand">' + esc(t('appName')) + '</span>';
 }
 
 function render() {
-  document.documentElement.lang = state.lang;
-  document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
   renderTopbar();
   if (ui.view === 'class' && activeClass()) renderClass();
   else renderClasses();
@@ -829,7 +741,7 @@ function renderClasses() {
   const items = state.classes.map(function (c) {
     return '<button class="class-item" data-open="' + c.id + '">' +
       '<span class="grow"><span class="name">' + esc(c.name) + '</span><br>' +
-      '<span class="meta">' + c.students.length + ' ' + esc(t('studentsCount')) + ' · <bdi dir="ltr">' + esc(c.sessionDate) + '</bdi></span></span>' +
+      '<span class="meta">' + c.students.length + ' ' + esc(t(c.students.length === 1 ? 'studentCount' : 'studentsCount')) + ' · <bdi dir="ltr">' + esc(c.sessionDate) + '</bdi></span></span>' +
       '<span class="go">›</span></button>';
   }).join('');
   el.innerHTML =
@@ -848,7 +760,7 @@ function statsHtml(cls) {
   if (!st.marked && !st.absent) return '<p class="muted small" style="margin:0">' + esc(t('statsNoMarks')) + '</p>';
   const weak = st.weakest.length
     ? '<ul class="weak-list">' + st.weakest.map(function (w, i) {
-        return '<li>' + (i + 1) + '. ' + esc(w.name) + ': ' + w.mark + '</li>';
+        return '<li>' + (i + 1) + '. <bdi>' + esc(w.name) + '</bdi>: <bdi dir="ltr">' + w.mark + '</bdi>' + '</li>';
       }).join('') + '</ul>'
     : '<p class="muted small" style="margin:0">—</p>';
   return '<div class="stats">' +
@@ -882,8 +794,8 @@ function renderClass() {
   const cls = activeClass();
   const el = document.getElementById('app');
   const hasSR = !!speechCtor();
-  const langs = ['ar-MA', 'ar-SA', 'fr-FR', 'en-US'].map(function (l) {
-    return '<button class="chip plain" data-speech-lang="' + l + '" aria-pressed="' + (state.speechLang === l) + '">' + l + '</button>';
+  const langs = [['ar-MA', 'Moroccan Arabic'], ['ar-SA', 'Arabic'], ['fr-FR', 'French'], ['en-US', 'English']].map(function (l) {
+    return '<button class="chip plain" data-speech-lang="' + l[0] + '" aria-pressed="' + (state.speechLang === l[0]) + '">' + l[1] + '</button>';
   }).join('');
 
   el.innerHTML =
@@ -914,6 +826,7 @@ function renderClass() {
         '<button class="mic' + (listening ? ' rec' : '') + '" data-mic aria-label="' + esc(hasSR ? t('tapToSpeak') : t('speechOff')) + '"' +
           (hasSR ? '' : ' disabled aria-disabled="true"') + '>' + micSvg() + '</button>' +
         '<div class="mic-label" id="mic-label">' + esc(!hasSR ? t('speechOff') : (listening ? t('listening') : t('tapToSpeak'))) + '</div>' +
+        '<p class="muted small center" style="margin:0">' + esc(t('micPrivacy')) + '</p>' +
         '<div class="live-text" id="live">' + esc(finalText) + '</div>' +
         '<p class="muted small center" style="margin:0">' + esc(t('hintSay')) + '</p>' +
       '</div>' +
@@ -967,6 +880,7 @@ function openSheet(kind, data) {
 }
 
 function closeSheet() {
+  if (ui.sheet === 'export') resetExports();
   ui.sheet = null;
   ui.sheetData = null;
   const sh = document.getElementById('sheet');
@@ -1068,30 +982,36 @@ function namesHtml() {
     '</div>';
 }
 
+function exportCard(scope, label) {
+  const entries = [['xlsx', 'Excel'], ['csv', 'CSV']];
+  const any = entries.some(function (e) { return exportFiles[scope + '-' + e[0]]; });
+  const controls = entries.map(function (e) {
+    const key = scope + '-' + e[0];
+    const item = exportFiles[key];
+    if (!item) return '';
+    const primary = e[0] === 'xlsx' ? ' btn-primary' : '';
+    return (item.url ? '<a class="btn' + primary + '" data-download="' + key + '" href="' + esc(item.url) + '" download="' + esc(item.name) + '">Download ' + e[1] + '</a>' : '') +
+      (item.file ? '<button data-share-export="' + key + '">Share ' + e[1] + '</button>' : '');
+  }).join('');
+  const canExport = scope === 'one' ? activeClass().students.length : state.classes.some(function (c) { return c.students.length; });
+  return '<div class="card"><h3>' + esc(label) + '</h3>' +
+    (controls ? '<div class="export-actions">' + controls + '</div>' :
+      '<p class="muted small">' + esc(any ? 'This browser cannot download or share files. Open this app in Chrome and try again.' :
+        (canExport ? 'Could not prepare the files.' : t('exportEmpty'))) + '</p>') + '</div>';
+}
+
 function exportHtml() {
   const cls = activeClass();
   if (!cls) return '';
-  const st = stats(cls);
+  const error = exportProblems.length ? 'Could not prepare ' + Array.from(new Set(exportProblems)).join(' or ') + '. Try again.' : '';
   return '<div class="sheet-inner">' +
     '<div class="sheet-head"><h2 id="sheet-title">' + esc(t('exportTitle')) + '</h2>' +
       '<button class="btn-quiet" data-close-sheet>' + esc(t('close')) + '</button></div>' +
-    '<p class="muted small" style="margin-bottom:2px">' + esc(cls.name) + '</p>' +
-    '<p class="muted small"><bdi dir="ltr">' + esc(cls.sessionDate) + '</bdi> · ' +
-      cls.students.length + ' ' + esc(t('studentsCount')) + ' · ' + esc(t('scale')) + ' ' + cls.max + '</p>' +
-    '<div class="card">' +
-      '<h3>' + esc(t('thisClass')) + '</h3>' +
-      '<div class="row" style="gap:8px;margin-top:8px">' +
-        '<button class="btn-primary grow" data-export-xlsx="one">' + esc(t('excelBtn')) + '</button>' +
-        '<button class="grow" data-export-csv="one">' + esc(t('csvBtn')) + '</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="card">' +
-      '<h3>' + esc(t('allClasses')) + ' (' + state.classes.length + ')</h3>' +
-      '<div class="row" style="gap:8px;margin-top:8px">' +
-        '<button class="btn-primary grow" data-export-xlsx="all">' + esc(t('excelBtn')) + '</button>' +
-        '<button class="grow" data-export-csv="all">' + esc(t('csvBtn')) + '</button>' +
-      '</div>' +
-    '</div>' +
+    '<p class="muted small">' + esc(cls.name) + ' · ' + cls.students.length + ' ' + esc(t(cls.students.length === 1 ? 'studentCount' : 'studentsCount')) + '</p>' +
+    '<div id="export-status" role="status" class="export-status' + (error ? ' notice err' : '') + '">' +
+      (error ? '<div>' + esc(error) + '</div><button class="btn-quiet" data-export-retry>Retry</button>' : '') + '</div>' +
+    (androidStandalone() ? '<p class="muted small">No file? Open this page in a Chrome tab.</p>' : '') +
+    exportCard('one', t('thisClass')) + exportCard('all', t('allClasses') + ' (' + state.classes.length + ')') +
     '</div>';
 }
 
@@ -1325,11 +1245,23 @@ function stopMic() {
    Events
    ========================================================= */
 document.addEventListener('click', function (e) {
+  const link = e.target.closest('a[data-download]');
+  if (link) {
+    const item = exportFiles[link.getAttribute('data-download')];
+    if (!item) { e.preventDefault(); setExportStatus('Could not start the download. Try again.', 'err', true); return; }
+    if (item.format === 'xlsx' && !savePickerFailed && typeof window.showSaveFilePicker === 'function') {
+      e.preventDefault();
+      chooseSave(item, document.getElementById('export-status'));
+    } else {
+      // A normal browser download has no web API that confirms it was saved.
+      setExportStatus('Download requested: ' + item.name + '. Check Downloads. If it is not there, tap Download again or try the other format.', 'info', false);
+    }
+    return;
+  }
   const el = e.target.closest('button');
   if (!el) return;
   const cls = activeClass();
 
-  if (el.hasAttribute('data-lang')) { state.lang = el.getAttribute('data-lang'); save(); render(); return; }
   if (el.hasAttribute('data-open')) {
     ui.classId = el.getAttribute('data-open');
     ui.view = 'class';
@@ -1374,19 +1306,11 @@ document.addEventListener('click', function (e) {
     return;
   }
   if (el.hasAttribute('data-undo')) { undoLast(); return; }
-  if (el.hasAttribute('data-export')) { openSheet('export'); return; }
-  if (el.hasAttribute('data-export-xlsx')) {
-    if (!cls) return;
-    const all = el.getAttribute('data-export-xlsx') === 'all';
-    exportXlsx(all ? state.classes : [cls], all ? 'all-classes' : cls.name);
-    closeSheet();
-    return;
-  }
-  if (el.hasAttribute('data-export-csv')) {
-    if (!cls) return;
-    const all = el.getAttribute('data-export-csv') === 'all';
-    exportCsv(all ? state.classes : [cls], all ? 'all-classes' : cls.name);
-    closeSheet();
+  if (el.hasAttribute('data-export') && cls) { prepareExports(cls); openSheet('export'); return; }
+  if (el.hasAttribute('data-export-retry') && cls) { prepareExports(cls); renderSheet(); return; }
+  if (el.hasAttribute('data-share-export')) {
+    const item = exportFiles[el.getAttribute('data-share-export')];
+    if (item && item.file) shareExport(item);
     return;
   }
   if (el.hasAttribute('data-max')) {
