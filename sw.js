@@ -1,5 +1,5 @@
 /* Service worker: keeps the app usable with no connection after the first load. */
-const CACHE = 'voice-marks-v1';
+const CACHE = 'voice-marks-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -43,14 +43,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Serve from the cache at once, and refresh the cache in the background so a
+  // new version of a file is picked up on the next load.
   event.respondWith(
     caches.match(req).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-        return res;
-      });
+      const network = fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => hit);
+      return hit || network;
     })
   );
 });
