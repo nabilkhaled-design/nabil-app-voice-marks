@@ -465,7 +465,8 @@ function matchStudent(spoken, students) {
   });
   const top = scored[0] || null;
   const runner = scored[1] || null;
-  const competing = !!runner && (runner.exact || runner.near || runner.score >= 65);
+  const competing = !!runner && (runner.exact || runner.near ||
+    (!top.exact && runner.score >= 70));
   const confident = !!top && (top.exact || top.near) && !competing;
   const cands = scored.filter(function (c, i) {
     return i < 3 && (c.exact || c.near || c.score >= 35);
